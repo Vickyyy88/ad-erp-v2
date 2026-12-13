@@ -76,11 +76,11 @@
   textarea:focus { border-color:#2563eb; outline:none; }
   .hint { margin-top:6px; font-size:12px; color:#8a94a6; }
   .delta { margin-top:6px; font-size:12px; color:#8a94a6; }
-  .totals-strip { display:flex; flex-wrap:wrap; gap:4px 16px; background:#fff; border:1px solid #eef2f9; border-radius:12px;
-    padding:10px 14px; margin-bottom:12px; font-size:13px; color:#5a6478; align-items:center; }
-  .totals-strip b { color:#17233f; font-variant-numeric:tabular-nums; }
-  .totals-strip .t-lead { font-weight:700; color:#2563eb; }
-  .totals-strip .t-sep { color:#c0c4cc; margin-left:2px; font-weight:700; }
+  /* 预警表格：合计行固定在表头下方（第二行），下拉时表头与合计行都不动 */
+  .alert-main .el-table__inner-wrapper { display:flex; flex-direction:column; }
+  .alert-main .el-table__body-wrapper { order:1; }
+  .alert-main .el-table__footer-wrapper .el-table__cell { background:#eef3ff; font-weight:700; color:#17233f; }
+  .alert-main .el-table__footer-wrapper tr:first-child td.el-table__cell { border-bottom:2px solid #c9d9ff; }
   .pval { display:inline-block; min-width:95px; padding:6px 8px; background:#f5f7fa; border-radius:6px; color:#17233f; font-weight:600; }
   @media (max-width:768px){
     .layout { flex-direction:column; }
@@ -136,7 +136,7 @@
   <!-- 主布局 -->
   <div v-else class="layout">
     <div class="sidebar">
-      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.5</span></div>
+      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.6</span></div>
       <div class="menu">
         <div v-for="g in menus" :key="g.key" class="menu-group" :class="{open: openGroups[g.key] !== false}">
           <div class="menu-group-title" @click="openGroups[g.key] = openGroups[g.key] === false"><span class="dot"></span>{{g.name}}<span class="arrow">▶</span></div>
@@ -242,7 +242,7 @@
       <!-- ========== 广告数据 ========== -->
       <template v-if="page==='import'">
         <div class="page-title">广告数据</div>
-        <div class="page-desc">支持 .xlsx / .csv / .txt（tab分隔），列头需包含：日期、店铺名称、SKU（平台SKU）、ASIN、广告活动、曝光量、点击次数、花费、订单、销售额。导入时按SKU映射自动补全公司SKU/公司SPU。</div>
+        <div class="page-desc">支持 .xlsx / .csv / .txt（tab分隔），列头需包含：日期、店铺名称、SKU（平台SKU）、ASIN、广告活动、曝光量、点击次数、花费、订单、销售额。导入时按平台SKU映射自动补全公司SKU/公司SPU。</div>
         <div class="card">
           <div class="upload-zone" @click="$refs.fileInput.click()">
             <div style="font-size:40px;margin-bottom:10px">⬆</div>
@@ -261,7 +261,7 @@
         <div class="card" v-if="rows.length">
           <h3>当前数据：{{rows.length.toLocaleString()}} 行 ｜ {{dateRange}} ｜ {{stores.length}} 个店铺 ｜ {{skus.length}} 个SKU ｜ {{spus.length}} 个SPU ｜ SKU映射 {{skuMapRows.length}} 条</h3>
           <el-button type="danger" plain size="small" @click="clearData">清空广告数据</el-button>
-          <el-button plain size="small" @click="page='sku-map'">维护SKU映射</el-button>
+          <el-button plain size="small" @click="page='sku-map'">维护平台SKU映射</el-button>
         </div>
         <div class="card" v-if="rows.length">
           <h3>按日期范围删除（想重导某个月：先选该月日期范围删除，再导入新文件）</h3>
@@ -353,6 +353,42 @@
         </div>
       </template>
 
+      <!-- ========== SPU维护 ========== -->
+      <template v-if="page==='spu-master'">
+        <div class="page-title">SPU维护</div>
+        <div class="page-desc">维护公司全部SPU：一级/二级/三级分类 + 产品状态；SPU状态填「重点品」时，其下所有SKU都按重点品预警</div>
+        <div class="card">
+          <div class="toolbar">
+            <el-button type="primary" plain @click="exportSpuMasterTemplate">下载导入模板</el-button>
+            <el-button type="primary" plain @click="$refs.spuMasterFile.click()">上传Excel</el-button>
+            <input ref="spuMasterFile" type="file" accept=".xlsx,.csv,.txt" style="display:none" @change="onMaintFile($event,'spu-master')">
+            <el-radio-group v-model="spuMasterImportMode" size="small">
+              <el-radio-button value="append">追加/更新</el-radio-button>
+              <el-radio-button value="replace">覆盖导入</el-radio-button>
+            </el-radio-group>
+            <el-button type="primary" @click="saveSpuMasterRows()">保存</el-button>
+            <el-button plain @click="exportSpuMasterRows">导出</el-button>
+            <el-button type="danger" plain @click="clearSpuMasterRows">清空</el-button>
+            <span style="margin-left:auto;color:#909399;font-size:13px">当前 {{spuMasterRows.length}} 个公司SPU</span>
+          </div>
+          <el-input v-model="spuMasterImportText" type="textarea" :rows="3" placeholder="也可直接粘贴：每行 一级分类,二级分类,三级分类,公司SPU,产品状态"></el-input>
+          <el-button size="small" style="margin-top:8px" @click="importSpuMasterText" :loading="maintImporting">解析粘贴内容</el-button>
+          <el-table :data="spuMasterRows" size="small" stripe max-height="430" style="margin-top:14px" border>
+            <el-table-column label="一级分类" min-width="130"><template #default="s"><el-input v-model="s.row.cat1" size="small" placeholder="如：家具"></el-input></template></el-table-column>
+            <el-table-column label="二级分类" min-width="130"><template #default="s"><el-input v-model="s.row.cat2" size="small" placeholder="如：收纳"></el-input></template></el-table-column>
+            <el-table-column label="三级分类" min-width="150"><template #default="s"><el-input v-model="s.row.cat3" size="small" placeholder="如：抽屉滑轨"></el-input></template></el-table-column>
+            <el-table-column prop="spu" label="公司SPU" width="140" sortable><template #default="s"><el-input v-model="s.row.spu" size="small" placeholder="公司SPU"></el-input></template></el-table-column>
+            <el-table-column label="产品状态" width="150"><template #default="s">
+              <el-select v-model="s.row.pstatus" size="small" filterable allow-create default-first-option placeholder="选择或输入">
+                <el-option v-for="o in ['重点品','正常','新品','清仓','停售']" :key="o" :label="o" :value="o"></el-option>
+              </el-select>
+            </template></el-table-column>
+            <el-table-column prop="status" label="状态" width="100"><template #default="s"><el-tag size="small" effect="plain">{{s.row.status||'已保存'}}</el-tag></template></el-table-column>
+            <el-table-column label="操作" width="90"><template #default="s"><el-button size="small" type="danger" plain @click="delSpuMasterRow(s.row)">删除</el-button></template></el-table-column>
+          </el-table>
+        </div>
+      </template>
+
       <!-- ========== 重点品维护 ========== -->
       <template v-if="page==='spu-maint'">
         <div class="page-title">重点品维护</div>
@@ -415,8 +451,8 @@
 
       <!-- ========== SKU映射 ========== -->
       <template v-if="page==='sku-map'">
-        <div class="page-title">SKU映射</div>
-        <div class="page-desc">按店铺维护：店铺+平台SKU → 公司SKU → 公司SPU（店铺留空=全店铺通用）；保存后自动回填已导入广告数据，后续导入自动补全</div>
+        <div class="page-title">平台SKU映射</div>
+        <div class="page-desc">按店铺维护：店铺+平台SKU → 公司SKU → 公司SPU（店铺留空=全店铺通用）；列顺序固定为 站点 / 店铺名称 / 公司SPU / 公司SKU / 平台SKU；保存后自动回填已导入广告数据，后续导入自动补全</div>
         <div class="card">
           <div class="toolbar">
             <el-button type="primary" plain @click="exportSkuMapTemplate">下载导入模板</el-button>
@@ -430,14 +466,14 @@
             <el-button type="danger" plain @click="clearSkuMapRows">清空</el-button>
             <span style="margin-left:auto;color:#909399;font-size:13px">当前 {{skuMapRows.length}} 条映射</span>
           </div>
-          <el-input v-model="skuMapImportText" type="textarea" :rows="3" placeholder="也可直接粘贴：每行 店铺名称,站点,平台SKU,公司SKU,公司SPU（店铺留空=全店铺通用）"></el-input>
+          <el-input v-model="skuMapImportText" type="textarea" :rows="3" placeholder="也可直接粘贴：每行 店铺名称,站点,公司SPU,公司SKU,平台SKU（店铺留空=全店铺通用）"></el-input>
           <el-button size="small" style="margin-top:8px" @click="importSkuMapText" :loading="maintImporting">解析粘贴内容</el-button>
           <el-table :data="skuMapRows" size="small" stripe max-height="460" style="margin-top:14px" border>
-            <el-table-column prop="store" label="店铺名称" width="130" sortable show-overflow-tooltip><template #default="s"><el-input v-model="s.row.store" size="small" placeholder="留空=通用"></el-input></template></el-table-column>
             <el-table-column prop="site" label="站点" width="110" sortable><template #default="s"><el-input v-model="s.row.site" size="small" placeholder="如：美国站"></el-input></template></el-table-column>
-            <el-table-column prop="platformSku" label="平台SKU" min-width="150" sortable show-overflow-tooltip></el-table-column>
-            <el-table-column prop="sku" label="公司SKU" min-width="150" sortable show-overflow-tooltip></el-table-column>
+            <el-table-column prop="store" label="店铺名称" width="130" sortable show-overflow-tooltip><template #default="s"><el-input v-model="s.row.store" size="small" placeholder="留空=通用"></el-input></template></el-table-column>
             <el-table-column prop="spu" label="公司SPU" width="130" sortable></el-table-column>
+            <el-table-column prop="sku" label="公司SKU" min-width="150" sortable show-overflow-tooltip></el-table-column>
+            <el-table-column prop="platformSku" label="平台SKU" min-width="150" sortable show-overflow-tooltip></el-table-column>
             <el-table-column prop="status" label="状态" width="100"><template #default="s"><el-tag size="small" effect="plain">{{s.row.status||'已保存'}}</el-tag></template></el-table-column>
             <el-table-column label="操作" width="90"><template #default="s"><el-button size="small" type="danger" plain @click="delSkuMapRow(s.row)">删除</el-button></template></el-table-column>
           </el-table>
@@ -446,8 +482,8 @@
 
       <!-- ========== 产品资料 ========== -->
       <template v-if="page==='prod'">
-        <div class="page-title">产品资料</div>
-        <div class="page-desc">维护 站点 / 公司SPU / 公司SKU / 产品名称（站点留空 = 全站点通用，同一SKU可只在美国站有资料）；保存后预警中心各维度表格会在SKU旁显示产品名称</div>
+        <div class="page-title">SKU维护</div>
+        <div class="page-desc">维护 公司SPU / 公司SKU / 产品名称 的对应关系（产品状态统一在「SPU维护」维护）；保存后预警中心各维度表格会在SKU旁显示产品名称</div>
         <div class="card">
           <div class="toolbar">
             <el-button type="primary" plain @click="exportProdTemplate">下载导入模板</el-button>
@@ -460,12 +496,11 @@
             <el-button type="primary" @click="saveProdRows()">保存</el-button>
             <el-button plain @click="exportProdRows">导出</el-button>
             <el-button type="danger" plain @click="clearProdRows">清空</el-button>
-            <span style="margin-left:auto;color:#909399;font-size:13px">当前 {{prodRows.length}} 条产品资料</span>
+            <span style="margin-left:auto;color:#909399;font-size:13px">当前 {{prodRows.length}} 条SKU资料</span>
           </div>
-          <el-input v-model="prodImportText" type="textarea" :rows="3" placeholder="也可直接粘贴：每行 站点,公司SPU,公司SKU,产品名称（站点留空=全站点通用）"></el-input>
+          <el-input v-model="prodImportText" type="textarea" :rows="3" placeholder="也可直接粘贴：每行 公司SPU,公司SKU,产品名称"></el-input>
           <el-button size="small" style="margin-top:8px" @click="importProdText" :loading="maintImporting">解析粘贴内容</el-button>
           <el-table :data="prodRows" size="small" stripe max-height="430" style="margin-top:14px" border>
-            <el-table-column prop="site" label="站点" width="120" sortable><template #default="s"><el-input v-model="s.row.site" size="small" placeholder="如：美国站"></el-input></template></el-table-column>
             <el-table-column prop="spu" label="公司SPU" width="130" sortable><template #default="s"><el-input v-model="s.row.spu" size="small" placeholder="公司SPU"></el-input></template></el-table-column>
             <el-table-column prop="sku" label="公司SKU" width="140" sortable><template #default="s"><el-input v-model="s.row.sku" size="small" placeholder="公司SKU"></el-input></template></el-table-column>
             <el-table-column label="产品名称" min-width="220"><template #default="s"><el-input v-model="s.row.name" size="small" placeholder="产品名称"></el-input></template></el-table-column>
@@ -516,36 +551,15 @@
         <div class="card" style="padding:12px 14px 8px">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <b style="font-size:14px;color:#17233f">趋势图表</b>
-            <span style="font-size:12px;color:#909399">随下方筛选联动（含汇总条），勾选要查看的指标：</span>
+            <span style="font-size:12px;color:#909399">随下方筛选联动，勾选要查看的指标：</span>
             <el-checkbox-group v-model="dimChartSel[alertDim]" size="small" @change="saveDimChartSel" style="margin-left:auto">
               <el-checkbox-button v-for="m in CHART_METRICS" :key="m.k" :value="m.k">{{m.label}}</el-checkbox-button>
             </el-checkbox-group>
           </div>
           <div id="dim-chart" class="chart" style="height:300px"></div>
         </div>
-        <div class="totals-strip">
-          <span class="t-lead">当前筛选合计（{{aggTotals.n}} 行）</span>
-          <span>曝光 <b>{{fmtN(aggTotals.imp)}}</b></span>
-          <span>点击 <b>{{fmtN(aggTotals.clicks)}}</b></span>
-          <span>CTR <b>{{pct(aggTotals.ctr)}}</b></span>
-          <span>CPC <b>${{aggTotals.cpc?fmtN(aggTotals.cpc):'-'}}</b></span>
-          <span>订单 <b>{{fmtN(aggTotals.orders)}}</b></span>
-          <span>花费 <b>${{fmtN(aggTotals.cost)}}</b></span>
-          <span>CVR <b>{{pct(aggTotals.cvr)}}</b></span>
-          <span>销售额 <b>${{fmtN(aggTotals.sales)}}</b></span>
-          <span>ACOS <b>{{pct(aggTotals.acos)}}</b></span>
-          <span>ROAS <b>{{aggTotals.roas?fmtN(aggTotals.roas):'-'}}</b></span>
-          <span>CPA <b>${{aggTotals.cpa?fmtN(aggTotals.cpa):'-'}}</b></span>
-          <span class="t-sep">对比期</span>
-          <span>曝光 <b>{{fmtN(aggTotals.prevImp)}}</b></span>
-          <span>点击 <b>{{fmtN(aggTotals.prevClicks)}}</b></span>
-          <span>订单 <b>{{fmtN(aggTotals.prevOrders)}}</b></span>
-          <span>花费 <b>${{fmtN(aggTotals.prevCost)}}</b></span>
-          <span>销售额 <b>${{fmtN(aggTotals.prevSales)}}</b></span>
-          <span>ACOS <b>{{pct(aggTotals.lastAcos)}}</b></span>
-        </div>
         <div class="card" style="padding:0 0 10px">
-          <el-table :data="pagedRows" size="small" stripe max-height="620" border :row-class-name="rowCls"
+          <el-table class="alert-main" :data="pagedRows" size="small" stripe max-height="620" border show-summary :summary-method="alertSummary" :row-class-name="rowCls"
                     sortable="custom" @sort-change="onSort" @selection-change="onSelectRows" @header-dragend="onColResize">
             <el-table-column type="selection" width="42" fixed resizable="false"></el-table-column>
             <el-table-column prop="store" label="店铺" :width="cw('store',88)" fixed sortable show-overflow-tooltip></el-table-column>
@@ -553,7 +567,8 @@
             <el-table-column v-if="alertDim==='asin' && colOn('spuText')" prop="spuText" label="SPU" :width="cw('spuText',88)" sortable show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{s.row.spuText}}</span></template></el-table-column>
             <el-table-column v-if="alertDim==='asin' && colOn('skuText')" prop="skuText" label="SKU" :width="cw('skuText',102)" sortable show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{s.row.skuText}}</span></template></el-table-column>
             <el-table-column v-if="alertDim==='asin'" label="产品名称" :width="cw('prod',150)" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{prodName(s.row.store,(s.row.skuText||'').split(',')[0])}}</span></template></el-table-column>
-            <el-table-column v-if="alertDim!=='asin'" label="产品名称" :width="cw('prod',150)" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{alertDim==='sku'?prodName(s.row.store,s.row.dimName):prodName(s.row.store,(s.row.skuText||'').split(',')[0])}}</span></template></el-table-column>
+            <el-table-column v-if="alertDim==='spu'" label="产品名称" :width="cw('prod',150)" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{spuProdName(s.row)}}</span></template></el-table-column>
+            <el-table-column v-if="alertDim==='sku'" label="产品名称" :width="cw('prod',150)" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{prodName(s.row.store,s.row.dimName)}}</span></template></el-table-column>
             <el-table-column prop="owner" label="负责人" :width="cw('owner',74)" sortable show-overflow-tooltip></el-table-column>
             <el-table-column v-if="alertDim!=='camp'" prop="key" label="重点品" :width="cw('key',60)" sortable><template #default="s">{{s.row.key?'★':''}}</template></el-table-column>
             <el-table-column v-if="alertDim==='camp'" prop="hasKey" label="含重点品" :width="cw('hasKey',70)" sortable><template #default="s">{{s.row.hasKey?'★':''}}</template></el-table-column>
@@ -780,9 +795,10 @@
           <h4>一、第一次使用（管理员）</h4>
           <ol>
             <li><b>店铺维护</b>：系统管理 → 店铺维护 → 下载模板 → 填店铺/站点/负责人 → 上传并保存。</li>
-            <li><b>SKU映射</b>：系统管理 → SKU映射 → 按店铺维护 平台SKU、公司SKU、公司SPU（店铺留空=全店铺通用）→ 保存后自动回填广告数据。</li>
-            <li><b>重点品维护</b>：系统管理 → 重点品维护 → 按站点导入或粘贴重点品SPU（站点留空=全站点重点，同一产品可只在美国站设重点）。</li>
-            <li><b>产品资料</b>：系统管理 → 产品资料 → 维护 站点/SPU/SKU/产品名称，预警中心各维度表格会在SKU旁自动显示产品名称。</li>
+            <li><b>SPU维护</b>：系统管理 → SPU维护 → 导入公司全部SPU（一级/二级/三级分类 + 产品状态），状态填「重点品」则其下所有SKU都按重点品预警。</li>
+            <li><b>SKU维护</b>：系统管理 → SKU维护 → 维护 公司SPU/公司SKU/产品名称 对应关系，预警中心 SKU 旁自动显示产品名称。</li>
+            <li><b>平台SKU映射</b>：系统管理 → 平台SKU映射 → 按店铺维护 站点/店铺名称/公司SPU/公司SKU/平台SKU（店铺留空=全店铺通用）→ 保存后自动回填广告数据，预警中心即可按公司SPU/SKU 看数。</li>
+            <li><b>重点品维护</b>：系统管理 → 重点品维护 → 按站点导入或粘贴重点品SPU（站点留空=全站点重点）；SPU分析的「产品名称」取自这里的备注。</li>
             <li><b>参数维护</b>：重点品/非重点品分开设置 ACOS、曝光、点击率、转化率等阈值。</li>
             <li><b>广告数据</b>：广告管理 → 广告数据 → 上传广告报表；同日期+店铺+SKU+ASIN+活动重复导入会自动覆盖。</li>
             <li><b>发布配置</b>：系统管理 → 参数维护底部填 GitHub Token 并发布，员工电脑即可登录并同步数据。</li>
@@ -791,7 +807,7 @@
           <ol>
             <li>总览顶部可按负责人、店铺筛选；不筛选时默认看全部。总览的筛选<b>只影响总览</b>，不会影响预警中心。</li>
             <li>预警中心支持 SPU → SKU → 广告活动 → 原始Listing行逐级下钻；ASIN维度会同时显示对应SKU/SPU/产品名称；活动维度会显示活动下所有ASIN/Listing。每一层都带全套对比指标，点表头可排序。</li>
-            <li>预警中心每个维度上方有<b>趋势图表</b>（勾选指标切换，双纵轴自动区分大数值与小数值）和<b>当前筛选合计</b>汇总条，都随筛选联动；表格列固定顺序：曝光/点击/CTR/CPC/订单/花费/CVR/销售额/ACOS/ROAS/CPA，对比期指标紧随其后。</li>
+            <li>预警中心每个维度上方有<b>趋势图表</b>（勾选指标切换，双纵轴自动区分大数值与小数值）和表格第二行固定的<b>合计行</b>（下拉时表头与合计行都不动），都随筛选联动；表格列固定顺序：曝光/点击/CTR/CPC/订单/花费/CVR/销售额/ACOS/ROAS/CPA，对比期指标紧随其后。</li>
             <li>预警筛选支持日期、负责人、店铺、SPU、SKU、ASIN、预警类型任意组合；点「列设置」可自定义显示哪些列，拖动列右边框可调整每列宽度（自动记住）。</li>
             <li>勾选多条同类异常后点「批量处理」，可一次填写相同处理动作。</li>
           </ol>
@@ -847,7 +863,7 @@ const app = createApp({
     const openGroups = reactive({ad:true, sys:false, help:true});
     const menus = computed(()=> session.value?.role==='admin'
       ? [{key:'ad',name:'广告管理',children:[{key:'dash',name:'总览'},{key:'alert',name:'预警中心'},{key:'records',name:'处理记录'},{key:'import',name:'广告数据'}]},
-         {key:'sys',name:'系统管理',children:[{key:'spu-maint',name:'重点品维护'},{key:'store-maint',name:'店铺维护'},{key:'sku-map',name:'SKU映射'},{key:'prod',name:'产品资料'},{key:'params',name:'参数维护'},{key:'users',name:'账号管理'}]},
+         {key:'sys',name:'系统管理',children:[{key:'spu-master',name:'SPU维护'},{key:'prod',name:'SKU维护'},{key:'sku-map',name:'平台SKU映射'},{key:'spu-maint',name:'重点品维护'},{key:'store-maint',name:'店铺维护'},{key:'params',name:'参数维护'},{key:'users',name:'账号管理'}]},
          {key:'help',name:'帮助中心',children:[{key:'guide',name:'使用指南'}]}]
       : [{key:'ad',name:'广告管理',children:[{key:'dash',name:'总览'},{key:'alert',name:'预警中心'},{key:'records',name:'处理记录'}]},
          {key:'sys',name:'系统管理',children:[{key:'params-view',name:'参数查看'},{key:'keyspu-view',name:'重点品清单'}]},
@@ -874,9 +890,21 @@ const app = createApp({
     let _pd = LS.get('erp2_products', null); if(!Array.isArray(_pd)) _pd = [];
     const prodRows = ref(_pd.filter(x=>x && x.sku));
     const prodImportText=ref(''), prodImportMode=ref('append');
-    const prodMap = computed(()=>{ const m={}; for(const p of prodRows.value){ const sku=String(p.sku||'').trim(); if(!sku) continue; const site=String(p.site||'').trim(); const k=site?site+'|'+sku:sku; if(!(k in m)) m[k]=String(p.name||''); } return m; });
+    // SPU维护：一级分类/二级分类/三级分类/公司SPU/产品状态
+    let _smst = LS.get('erp2_spu_master', null); if(!Array.isArray(_smst)) _smst = [];
+    const spuMasterRows = ref(_smst.filter(x=>x && x.spu));
+    const spuMasterImportText=ref(''), spuMasterImportMode=ref('append');
+    const prodMap = computed(()=>{ const m={}; for(const p of prodRows.value){ const sku=String(p.sku||'').trim(); if(!sku) continue; if(!(sku in m)) m[sku]=String(p.name||''); } return m; });
     // 按 店铺→站点 + SKU 匹配产品名称；优先站点精确匹配，其次全站点通用
-    function prodName(store, sku){ const s=String(sku||'').trim(); if(!s) return ''; const site=String(storeSite.value[store]||'').trim(); return prodMap.value[site+'|'+s] || prodMap.value[s] || ''; }
+    function prodName(store, sku){ const s=String(sku||'').trim(); if(!s) return ''; return prodMap.value[s] || ''; }
+    // SPU维护状态表：公司SPU → 产品状态
+    const spuMasterStatus = computed(()=>{ const m=new Map(); for(const x of spuMasterRows.value){ const k=String(x.spu||'').trim(); if(k && !m.has(k)) m.set(k,String(x.pstatus||'').trim()); } return m; });
+    // SPU分析的产品名称：优先取「重点品维护」的备注（站点精确 > 全站点），其次取 SKU维护 的产品名称
+    function spuProdName(row){ const spu=String(row.dimName||''); if(!spu) return '';
+      const site=String(storeSite.value[row.store]||'').trim();
+      for(const x of spuRows.value){ if(String(x.spu)===spu && site && String(x.site||'').trim()===site && String(x.note||'').trim()) return String(x.note).trim(); }
+      for(const x of spuRows.value){ if(String(x.spu)===spu && !String(x.site||'').trim() && String(x.note||'').trim()) return String(x.note).trim(); }
+      return prodName(row.store,(row.skuText||'').split(',')[0]); }
     const skuMapObj = computed(()=>{ const o={}; for(const m of skuMapRows.value){ if(m && m.platformSku){ const st=String(m.store||'').trim(); o[(st?st+'|':'')+String(m.platformSku)]=m; } } return o; });
     // 取映射：优先 店铺|平台SKU，其次 平台SKU（全店铺通用）
     function mapLookup(store, platformSku){ if(!platformSku) return null; const m=skuMapObj.value; return m[String(store)+'|'+String(platformSku)] || m[String(platformSku)] || null; }
@@ -928,14 +956,16 @@ const app = createApp({
       return [...out].sort();
     });
     const skus = computed(()=> [...new Set(rows.value.flatMap(r=>[r.sku,r.sellerSku]).filter(Boolean))].sort());
-    const spus = computed(()=> [...new Set(rows.value.map(r=>String(r.spu!==undefined&&r.spu!==''?r.spu:spuOf(r.sku))).filter(Boolean))].sort());
-    const spuOptions = computed(()=> [...new Set([...spus.value, ...spuRows.value.map(x=>String(x.spu))])].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})));
+    const spus = computed(()=> [...new Set(rows.value.map(spuKeyOf).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})));
+    const spuOptions = computed(()=> [...new Set([...spus.value, ...spuMasterRows.value.map(x=>String(x.spu)), ...spuRows.value.map(x=>String(x.spu))])].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})));
     const skuOptions = computed(()=> [...new Set([...skus.value, ...skuMapRows.value.flatMap(x=>[x.platformSku,x.sku]).filter(Boolean)])].sort());
     const asinOptions = computed(()=> [...new Set(rows.value.map(r=>r.asin||'(无ASIN)'))].sort());
     const dateRange = computed(()=>{ if(!rows.value.length) return '无数据'; const [a,b]=dsMinMax(); return a+' ~ '+b; });
-    const warnTypes = ['重点品未投放','长期无花费','无曝光','有曝光无点击','高花费无转化','有点击无转化','转化率偏低','ACOS飙升','ACOS偏高','CPA偏高'];
+    const warnTypes = ['重点品未投放','长期无花费','无曝光','有曝光无点击','高花费无转化','有点击无转化','转化率偏低','ACOS飙升','ACOS偏高','CPA偏高','正常'];
 
     function spuOf(sku){ const s=String(sku); if(!s.trim()) return ''; const i=s.indexOf('.'); const v=i>0?Number(s.slice(0,i)):Number(s); return isNaN(v)?s:v; }
+    // SPU维度键：数字型才作为公司SPU展示；平台SKU样式的串统一进“未映射”桶（维护好平台SKU映射后即消失）
+    function spuKeyOf(r){ const v=(r.spu!==undefined&&r.spu!=='')?String(r.spu):String(spuOf(r.sku)||''); return /^-?\d+(\.\d+)?$/.test(v)?v:'未映射'; }
     function fmtN(n){ return (n||0).toLocaleString('en-US',{maximumFractionDigits:2}); }
     function fmtD(d){ return d ? iso(new Date(d)) : '-'; }
     function ds(d){ const z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
@@ -943,7 +973,7 @@ const app = createApp({
     function pct(x){ return x? (x*100).toFixed(1)+'%' : (x===0?'0.0%':'-'); }
     function warnCls(w){ return w==='正常'?'w-green':(w==='重点品未投放'||w==='高花费无转化'||w==='ACOS飙升')?'w-red':(w?'w-yellow':'w-gray'); }
     function rowCls({row}){ if(!row.warn||row.warn==='正常') return ''; return (row.warn==='ACOS偏高'||row.warn==='CPA偏高'||row.warn==='转化率偏低') ? 'row-warn':'row-alert'; }
-    function isKeySpu(spu, site){ const v=String(spu); if(keySPUs.value.has(v) || keySPUs.value.has(Number(v))) return true; if(site!==undefined && site!==null && String(site).trim()!==''){ return keySPUSite.value.has(String(site).trim()+'|'+v); } return false; }
+    function isKeySpu(spu, site){ const v=String(spu); if(keySPUs.value.has(v) || keySPUs.value.has(Number(v))) return true; if(spuMasterStatus.value.get(v)==='重点品') return true; if(site!==undefined && site!==null && String(site).trim()!==''){ return keySPUSite.value.has(String(site).trim()+'|'+v); } return false; }
 
     // ===== 预警引擎（与Excel逻辑一致） =====
     function calcWarn(r,p,isKey){
@@ -1047,7 +1077,7 @@ const app = createApp({
           const w = bucket>1 ? ds(weekStartOf(dFromDs(r.ds))) : r.ds;
           const a=BYDAYP[w+'|'+owner+'|'+r.store]=BYDAYP[w+'|'+owner+'|'+r.store]||[0,0]; a[0]+=r.cost; a[1]+=r.orders;
         }
-        const spu=String(r.spu!==undefined&&r.spu!==''?r.spu:spuOf(r.sku)); const isKey=isKeySpu(spu, storeSite.value[r.store]||'');
+        const spu=spuKeyOf(r); const isKey=isKeySpu(spu, storeSite.value[r.store]||'');
         // SPU
         let k=r.store+'|'+spu, o=ms.spu[k];
         if(!o){ o=ms.spu[k]=newAgg(r.store,spu,owner); }
@@ -1124,16 +1154,22 @@ const app = createApp({
       return d;
     });
     function onSort({prop,order}){ sortState.prop=prop; sortState.order=order; }
-    // ===== 当前筛选合计（汇总条，位于表格上方）=====
-    const aggTotals = computed(()=>{
-      const t={n:filtered.value.length,imp:0,clicks:0,cost:0,orders:0,sales:0,prevImp:0,prevClicks:0,prevCost:0,prevOrders:0,prevSales:0};
+    // ===== 合计行（表格第二行固定显示，随表头一起冻结，内容为当前筛选合计）=====
+    function alertSummary({columns}){
+      const t={imp:0,clicks:0,cost:0,orders:0,sales:0,prevImp:0,prevClicks:0,prevCost:0,prevOrders:0,prevSales:0};
       for(const x of filtered.value){ t.imp+=x.imp; t.clicks+=x.clicks; t.cost+=x.cost; t.orders+=x.orders; t.sales+=x.sales;
         t.prevImp+=x.prevImp; t.prevClicks+=x.prevClicks; t.prevCost+=x.prevCost; t.prevOrders+=x.prevOrders; t.prevSales+=x.prevSales; }
-      t.ctr=t.imp>0?t.clicks/t.imp:0; t.cvr=t.clicks>0?t.orders/t.clicks:0; t.cpc=t.clicks>0?t.cost/t.clicks:0;
-      t.acos=t.sales>0?t.cost/t.sales:0; t.roas=t.cost>0?t.sales/t.cost:0; t.cpa=t.orders>0?t.cost/t.orders:0;
-      t.lastAcos=t.prevSales>0?t.prevCost/t.prevSales:0;
-      return t;
-    });
+      const g=(a,b)=>a>0?a/b:0;
+      const v={ imp:fmtN(t.imp), clicks:fmtN(t.clicks), ctr:pct(g(t.clicks,t.imp)), cpc:t.clicks>0?fmtN(g(t.cost,t.clicks)):'-',
+        orders:fmtN(t.orders), cost:'$'+fmtN(t.cost), cvr:pct(g(t.orders,t.clicks)), sales:'$'+fmtN(t.sales),
+        acos:pct(g(t.cost,t.sales)), roas:t.cost>0?fmtN(g(t.sales,t.cost)):'-', cpa:t.orders>0?'$'+fmtN(g(t.cost,t.orders)):'-',
+        prevImp:fmtN(t.prevImp), prevClicks:fmtN(t.prevClicks), prevCtr:pct(g(t.prevClicks,t.prevImp)), prevCpc:t.prevClicks>0?fmtN(g(t.prevCost,t.prevClicks)):'-',
+        prevOrders:fmtN(t.prevOrders), prevCost:'$'+fmtN(t.prevCost), prevCvr:pct(g(t.prevOrders,t.prevClicks)), prevSales:'$'+fmtN(t.prevSales),
+        lastAcos:pct(g(t.prevCost,t.prevSales)), prevRoas:t.prevCost>0?fmtN(g(t.prevSales,t.prevCost)):'-', prevCpa:t.prevOrders>0?'$'+fmtN(g(t.prevCost,t.prevOrders)):'-' };
+      return columns.map((c,i)=>{ if(i===0) return ''; const pr=c.property;
+        if(pr==='store') return '合计（'+filtered.value.length+' 行）';
+        return v[pr]!==undefined?v[pr]:''; });
+    }
     // ===== 维度趋势图表（随筛选联动，双纵轴）=====
     const CHART_METRICS=[{k:'imp',label:'曝光'},{k:'clicks',label:'点击'},{k:'orders',label:'订单'},{k:'cost',label:'花费$'},{k:'sales',label:'销售额$'},{k:'ctr',label:'CTR%'},{k:'cvr',label:'CVR%'},{k:'cpc',label:'CPC$'},{k:'acos',label:'ACOS%'}];
     const dimChartSel = reactive(LS.get('erp2_dimchart',null)||{spu:['cost','sales','orders'],sku:['cost','sales','orders'],asin:['cost','sales','orders'],camp:['cost','sales','orders']});
@@ -1141,7 +1177,7 @@ const app = createApp({
     // 行 → 当前维度聚合键（必须与 computeAll 的 newAgg 键一致）
     function rowDimId(r){
       const d=alertDim.value;
-      if(d==='spu') return r.store+'|'+String(r.spu!==undefined&&r.spu!==''?r.spu:spuOf(r.sku));
+      if(d==='spu') return r.store+'|'+spuKeyOf(r);
       if(d==='sku') return r.store+'|'+String(r.sku);
       if(d==='asin') return r.store+'|'+String(r.asin||'(无ASIN)');
       return r.store+'|'+String(r.camp||'');
@@ -1233,7 +1269,8 @@ const app = createApp({
       const dimName = {spu:'SPU',sku:'SKU',asin:'ASIN',camp:'广告活动'}[alertDim.value];
       const head = ['店铺', dimName];
       if(alertDim.value==='asin') head.push('SPU','SKU');
-      head.push('产品名称','负责人','重点品','预警类型','曝光','点击','CTR','CPC$','订单','花费$','CVR','销售额$','ACOS%','ROAS','CPA$',
+      if(alertDim.value!=='camp') head.push('产品名称');
+      head.push('负责人','重点品','预警类型','曝光','点击','CTR','CPC$','订单','花费$','CVR','销售额$','ACOS%','ROAS','CPA$',
         '对比曝光','对比点击','对比CTR','对比CPC$','对比订单','对比花费$','对比CVR','对比销售额$','对比ACOS%','对比ROAS','对比CPA$',
         '处理状态','处理动作','备注');
       const aoa=[head];
@@ -1241,8 +1278,8 @@ const app = createApp({
         const act = actOf(x);
         const row=[x.store, x.dimName];
         if(alertDim.value==='asin') row.push(x.spuText||'', x.skuText||'');
-        row.push((alertDim.value==='sku'?prodName(x.store,x.dimName):prodName(x.store,(x.skuText||'').split(',')[0]))||'',
-          x.owner||'', (alertDim.value==='camp'?x.hasKey:x.key)?'是':'', x.warn,
+        if(alertDim.value!=='camp') row.push((alertDim.value==='spu'?spuProdName(x):alertDim.value==='sku'?prodName(x.store,x.dimName):prodName(x.store,(x.skuText||'').split(',')[0]))||'');
+        row.push(x.owner||'', (alertDim.value==='camp'?x.hasKey:x.key)?'是':'', x.warn,
           x.imp, x.clicks, (x.ctr*100).toFixed(1)+'%', x.cpc?+x.cpc.toFixed(2):'-', x.orders,
           +x.cost.toFixed(2), (x.cvr*100).toFixed(1)+'%', +x.sales.toFixed(2),
           x.sales>0? (x.acos*100).toFixed(1)+'%':'-', x.roas?+x.roas.toFixed(2):'-',
@@ -1588,14 +1625,13 @@ const app = createApp({
     async function saveSkuMapRows(msg=true){
       skuMapRows.value=dedupeBy(skuMapRows.value.map(x=>({store:String(x.store||'').trim(),site:String(x.site||'').trim(),platformSku:String(x.platformSku||'').trim(),sku:String(x.sku||'').trim(),spu:String(x.spu||'').trim(),status:x.status||'已保存'})),x=>(x.store?x.store+'|':'')+x.platformSku).filter(x=>x.platformSku);
       LS.set('erp2_sku_map',skuMapRows.value);
-      // 映射保存后，自动回填已经导入的广告数据，并按新SKU重新去重
-      const seen=new Set(), out=[];
-      for(let i=rows.value.length-1;i>=0;i--){
-        const r=rows.value[i]; const m=mapLookup(r.store, r.sellerSku||r.sku);
-        const nr=m?{...r,sku:String(m.sku||r.sku),spu:String(m.spu||r.spu||'')}:r;
-        const k=keyOfRow(nr); if(seen.has(k)) continue; seen.add(k); out.push(nr);
+      // 映射保存后，自动回填已经导入的广告数据（只改公司SKU/SPU字段，不删行，合计与Excel对账口径一致）
+      const arr=rows.value;
+      for(let i=0;i<arr.length;i++){
+        const r=arr[i]; const m=mapLookup(r.store, r.sellerSku||r.sku);
+        if(m) arr[i]={...r, sku:String(m.sku||r.sku), spu:String(m.spu||r.spu||'')};
       }
-      rows.value=out.reverse(); await idb.set('rows',rows.value); await idb.set('rowsV','4');
+      rows.value=arr.slice(); await idb.set('rows',rows.value); await idb.set('rowsV','4');
       refreshAll(); idb.set('localDirty',Date.now()); schedulePublish(true); if(msg) ElementPlus.ElMessage.success('SKU映射已保存，广告数据已自动补全公司SKU/SPU');
     }
     function importSkuMapRows(list,mode){
@@ -1604,30 +1640,46 @@ const app = createApp({
       saveSkuMapRows(false); ElementPlus.ElMessage.success('SKU映射导入完成：当前 '+skuMapRows.value.length+' 条');
     }
     function importSkuMapText(){
-      const a=parseLines(skuMapImportText.value,3).map(x=>x.length>=5?{store:x[0],site:x[1]||'',platformSku:x[2],sku:x[3]||'',spu:x[4]||''}:x.length===4?{store:x[0],platformSku:x[1],sku:x[2]||'',spu:x[3]||''}:{platformSku:x[0],sku:x[1]||'',spu:x[2]||''});
-      if(!a.length) return ElementPlus.ElMessage.warning('每行格式：店铺名称,站点,平台SKU,公司SKU,公司SPU');
+      const a=parseLines(skuMapImportText.value,3).map(x=>x.length>=5?{store:x[0],site:x[1]||'',spu:x[2]||'',sku:x[3]||'',platformSku:x[4]}:{store:x[0],spu:x[1]||'',sku:x[2]||'',platformSku:x[3]||''}).filter(x=>x.platformSku);
+      if(!a.length) return ElementPlus.ElMessage.warning('每行格式：店铺名称,站点,公司SPU,公司SKU,平台SKU（店铺可留空）');
       importSkuMapRows(a,skuMapImportMode.value); skuMapImportText.value='';
     }
     function delSkuMapRow(row){ skuMapRows.value=skuMapRows.value.filter(x=>x!==row); saveSkuMapRows(false); }
     function clearSkuMapRows(){ skuMapRows.value=[]; saveSkuMapRows(false); ElementPlus.ElMessage.info('已清空SKU映射'); }
-    function exportSkuMapTemplate(){ downloadSheet('SKU映射导入模板.xlsx','SKU映射',[['店铺名称','站点','平台SKU','公司SKU','公司SPU'],['LCFJ-us','美国站','AMZ-AB-123','AB-123','1949734']]); }
+    function exportSkuMapTemplate(){ downloadSheet('平台SKU映射导入模板.xlsx','平台SKU映射',[['店铺名称','站点','公司SPU','公司SKU','平台SKU'],['LCFJ-us','美国站','1949734','AB-123','AMZ-AB-123']]); }
     // ===== 产品资料 =====
     function saveProdRows(msg=true){
-      prodRows.value=dedupeBy(prodRows.value.map(x=>({site:String(x.site||'').trim(),spu:String(x.spu||'').trim(),sku:String(x.sku||'').trim(),name:String(x.name||'').trim(),status:x.status||'已保存'})),x=>(x.site?x.site+'|':'')+x.sku).filter(x=>x.sku);
+      prodRows.value=dedupeBy(prodRows.value.map(x=>({spu:String(x.spu||'').trim(),sku:String(x.sku||'').trim(),name:String(x.name||'').trim(),status:x.status||'已保存'})),x=>x.sku).filter(x=>x.sku);
       LS.set('erp2_products',prodRows.value); schedulePublish(false);
-      if(msg) ElementPlus.ElMessage.success('产品资料已保存并生效');
+      if(msg) ElementPlus.ElMessage.success('SKU维护已保存并生效');
     }
     function importProdRows(list,mode){
-      const incoming=list.map(x=>({site:String(x.site||'').trim(),spu:String(x.spu||'').trim(),sku:String(x.sku||'').trim(),name:String(x.name||'').trim(),status:'导入成功'})).filter(x=>x.sku);
+      const incoming=list.map(x=>({spu:String(x.spu||'').trim(),sku:String(x.sku||'').trim(),name:String(x.name||'').trim(),status:'导入成功'})).filter(x=>x.sku);
       if(mode==='replace') prodRows.value=incoming; else prodRows.value=prodRows.value.concat(incoming);
-      saveProdRows(false); ElementPlus.ElMessage.success('产品资料导入完成：当前 '+prodRows.value.length+' 条');
+      saveProdRows(false); ElementPlus.ElMessage.success('SKU维护导入完成：当前 '+prodRows.value.length+' 条');
     }
-    function importProdText(){ const a=parseLines(prodImportText.value,3).map(x=>({site:x[0]||'',spu:x[1]||'',sku:x[2]||'',name:x[3]||''})).filter(x=>x.sku); if(!a.length) return ElementPlus.ElMessage.warning('每行格式：站点,公司SPU,公司SKU,产品名称（站点可留空）'); importProdRows(a,prodImportMode.value); prodImportText.value=''; }
+    function importProdText(){ const a=parseLines(prodImportText.value,3).map(x=>({spu:x[0]||'',sku:x[1]||'',name:x[2]||''})).filter(x=>x.sku); if(!a.length) return ElementPlus.ElMessage.warning('每行格式：公司SPU,公司SKU,产品名称'); importProdRows(a,prodImportMode.value); prodImportText.value=''; }
     function delProdRow(row){ prodRows.value=prodRows.value.filter(x=>x!==row); saveProdRows(false); }
-    function clearProdRows(){ prodRows.value=[]; saveProdRows(false); ElementPlus.ElMessage.info('已清空产品资料'); }
-    function exportProdTemplate(){ downloadSheet('产品资料导入模板.xlsx','产品资料',[['站点','公司SPU','公司SKU','产品名称'],['美国站','1949734','1533656.01','不锈钢抽屉滑轨']]); }
-    function exportProdRows(){ downloadSheet('产品资料导出.xlsx','产品资料',[['站点','公司SPU','公司SKU','产品名称','状态'],...prodRows.value.map(x=>[x.site||'',x.spu||'',x.sku||'',x.name||'',x.status||''])]); }
-    function exportSkuMapRows(){ downloadSheet('SKU映射导出.xlsx','SKU映射',[['店铺名称','站点','平台SKU','公司SKU','公司SPU','状态'],...skuMapRows.value.map(x=>[x.store||'',x.site||'',x.platformSku,x.sku||'',x.spu||'',x.status||''])]); }
+    function clearProdRows(){ prodRows.value=[]; saveProdRows(false); ElementPlus.ElMessage.info('已清空SKU维护'); }
+    function exportProdTemplate(){ downloadSheet('SKU维护导入模板.xlsx','SKU维护',[['公司SPU','公司SKU','产品名称'],['1949734','1533656.01','不锈钢抽屉滑轨']]); }
+    function exportProdRows(){ downloadSheet('SKU维护导出.xlsx','SKU维护',[['公司SPU','公司SKU','产品名称','状态'],...prodRows.value.map(x=>[x.spu||'',x.sku||'',x.name||'',x.status||''])]); }
+    function exportSkuMapRows(){ downloadSheet('平台SKU映射导出.xlsx','平台SKU映射',[['店铺名称','站点','公司SPU','公司SKU','平台SKU','状态'],...skuMapRows.value.map(x=>[x.store||'',x.site||'',x.spu||'',x.sku||'',x.platformSku,x.status||''])]); }
+    // ===== SPU维护 =====
+    function saveSpuMasterRows(msg=true){
+      spuMasterRows.value=dedupeBy(spuMasterRows.value.map(x=>({cat1:String(x.cat1||'').trim(),cat2:String(x.cat2||'').trim(),cat3:String(x.cat3||'').trim(),spu:String(x.spu||'').trim(),pstatus:String(x.pstatus||'').trim(),status:x.status||'已保存'})),x=>x.spu).filter(x=>x.spu);
+      LS.set('erp2_spu_master',spuMasterRows.value); schedulePublish(false);
+      if(msg) ElementPlus.ElMessage.success('SPU维护已保存并生效');
+    }
+    function importSpuMasterRows(list,mode){
+      const incoming=list.map(x=>({cat1:String(x.cat1||'').trim(),cat2:String(x.cat2||'').trim(),cat3:String(x.cat3||'').trim(),spu:String(x.spu||'').trim(),pstatus:String(x.pstatus||'').trim(),status:'导入成功'})).filter(x=>x.spu);
+      if(mode==='replace') spuMasterRows.value=incoming; else spuMasterRows.value=spuMasterRows.value.concat(incoming);
+      saveSpuMasterRows(false); ElementPlus.ElMessage.success('SPU维护导入完成：当前 '+spuMasterRows.value.length+' 个');
+    }
+    function importSpuMasterText(){ const a=parseLines(spuMasterImportText.value,4).map(x=>({cat1:x[0]||'',cat2:x[1]||'',cat3:x[2]||'',spu:x[3]||'',pstatus:x[4]||''})).filter(x=>x.spu); if(!a.length) return ElementPlus.ElMessage.warning('每行格式：一级分类,二级分类,三级分类,公司SPU,产品状态'); importSpuMasterRows(a,spuMasterImportMode.value); spuMasterImportText.value=''; }
+    function delSpuMasterRow(row){ spuMasterRows.value=spuMasterRows.value.filter(x=>x!==row); saveSpuMasterRows(false); }
+    function clearSpuMasterRows(){ spuMasterRows.value=[]; saveSpuMasterRows(false); ElementPlus.ElMessage.info('已清空SPU维护'); }
+    function exportSpuMasterTemplate(){ downloadSheet('SPU维护导入模板.xlsx','SPU维护',[['一级分类','二级分类','三级分类','公司SPU','产品状态'],['家具','收纳','抽屉滑轨','1949734','重点品']]); }
+    function exportSpuMasterRows(){ downloadSheet('SPU维护导出.xlsx','SPU维护',[['一级分类','二级分类','三级分类','公司SPU','产品状态','状态'],...spuMasterRows.value.map(x=>[x.cat1||'',x.cat2||'',x.cat3||'',x.spu,x.pstatus||'',x.status||''])]); }
     async function onMaintFile(e,type){
       const f=e.target.files[0]; if(!f) return; maintImporting.value=true;
       try{
@@ -1635,7 +1687,8 @@ const app = createApp({
         if(type==='spu') importSpuRows(arr.map(o=>({site:gv(o,'站点','国家','Site'),spu:gv(o,'公司SPU','SPU','spu'),note:gv(o,'备注','说明','note')})),spuImportMode.value);
         if(type==='store') importStoreRows(arr.map(o=>({store:gv(o,'店铺名称','店铺','Store'),site:gv(o,'站点','国家','Site'),owner:gv(o,'负责人','销售员','运营','Owner')})),storeImportMode.value);
         if(type==='sku') importSkuMapRows(arr.map(o=>({store:gv(o,'店铺名称','店铺','Store'),site:gv(o,'站点','国家','Site'),platformSku:gv(o,'平台SKU','线上SKU','SellerSKU'),sku:gv(o,'公司SKU','SKU','sku'),spu:gv(o,'公司SPU','SPU','spu')})),skuMapImportMode.value);
-        if(type==='prod') importProdRows(arr.map(o=>({site:gv(o,'站点','国家','Site'),spu:gv(o,'公司SPU','SPU','spu'),sku:gv(o,'公司SKU','SKU','sku'),name:gv(o,'产品名称','品名','名称','ProductName','产品')})),prodImportMode.value);
+        if(type==='prod') importProdRows(arr.map(o=>({spu:gv(o,'公司SPU','SPU','spu'),sku:gv(o,'公司SKU','SKU','sku'),name:gv(o,'产品名称','品名','名称','ProductName','产品')})),prodImportMode.value);
+        if(type==='spu-master') importSpuMasterRows(arr.map(o=>({cat1:gv(o,'一级分类','类目1','Cat1'),cat2:gv(o,'二级分类','类目2','Cat2'),cat3:gv(o,'三级分类','类目3','Cat3'),spu:gv(o,'公司SPU','SPU','spu'),pstatus:gv(o,'产品状态','状态','Status')})),spuMasterImportMode.value);
       }catch(err){ ElementPlus.ElMessage.error('文件解析失败：'+err.message); }
       maintImporting.value=false; e.target.value='';
     }
@@ -1709,7 +1762,7 @@ const app = createApp({
         const man=(await ghGetManifest())||{};
         const now=Date.now();
         await ghPut('users.json', JSON.stringify({ v:now, users:users.value }), 'sync users');
-        await ghPut('config.json', JSON.stringify({ v:now, P:Object.assign({},P), keySPUs:[...keySPUs.value], spuRows:spuRows.value, storeOwner:Object.assign({},storeOwner.value), storeSite:Object.assign({},storeSite.value), storeRows:storeRows.value, skuMapRows:skuMapRows.value, prodRows:prodRows.value }), 'sync config');
+        await ghPut('config.json', JSON.stringify({ v:now, P:Object.assign({},P), keySPUs:[...keySPUs.value], spuRows:spuRows.value, storeOwner:Object.assign({},storeOwner.value), storeSite:Object.assign({},storeSite.value), storeRows:storeRows.value, skuMapRows:skuMapRows.value, prodRows:prodRows.value, spuMasterRows:spuMasterRows.value }), 'sync config');
         await ghPut('actions.json', JSON.stringify({ v:now, actions:actions.value }), 'sync actions');
         man.usersV=now; man.configV=now; man.actionsV=now; man.chunks=man.chunks||0; man.dataV=man.dataV||0; man.t=now;
         await ghPut('manifest.json', JSON.stringify(man), 'sync manifest');
@@ -1762,8 +1815,9 @@ const app = createApp({
           storeOwner.value=o.storeOwner||{}; storeSite.value=o.storeSite||{}; storeRows.value=Array.isArray(o.storeRows)?o.storeRows:Object.entries(storeOwner.value).map(([store,owner])=>({store,site:storeSite.value[store]||'',owner}));
           skuMapRows.value=Array.isArray(o.skuMapRows)?o.skuMapRows:[];
           prodRows.value=Array.isArray(o.prodRows)?o.prodRows.filter(x=>x&&x.sku):prodRows.value;
+          spuMasterRows.value=Array.isArray(o.spuMasterRows)?o.spuMasterRows.filter(x=>x&&x.spu):spuMasterRows.value;
           keySpuText.value=[...keySPUs.value].join('\n'); ownerText.value=Object.entries(storeOwner.value).map(([k,v])=>k+','+v).join('\n');
-          LS.set('erp2_params',P); LS.set('erp2_keyspus',[...keySPUs.value]); LS.set('erp2_spu_rows',spuRows.value); LS.set('erp2_owner',storeOwner.value); LS.set('erp2_store_site',storeSite.value); LS.set('erp2_store_rows',storeRows.value); LS.set('erp2_sku_map',skuMapRows.value); LS.set('erp2_products',prodRows.value); LS.set('repo_cfg_v', man.configV);
+          LS.set('erp2_params',P); LS.set('erp2_keyspus',[...keySPUs.value]); LS.set('erp2_spu_rows',spuRows.value); LS.set('erp2_owner',storeOwner.value); LS.set('erp2_store_site',storeSite.value); LS.set('erp2_store_rows',storeRows.value); LS.set('erp2_sku_map',skuMapRows.value); LS.set('erp2_products',prodRows.value); LS.set('erp2_spu_master',spuMasterRows.value); LS.set('repo_cfg_v', man.configV);
         }
         if(man.actionsV && man.actionsV>laV){
           const r=await fetch('actions.json?ts='+Date.now(),{ cache:'no-cache' }); const o=await r.json();
@@ -1808,7 +1862,7 @@ const app = createApp({
       const CH=850000, n=Math.max(1, Math.ceil(gz.length/CH)); man.chunks=n;
       dl('users.json', JSON.stringify({ v:now, users:users.value }));
       await new Promise(r=>setTimeout(r,350));
-      dl('config.json', JSON.stringify({ v:now, P:Object.assign({},P), keySPUs:[...keySPUs.value], spuRows:spuRows.value, storeOwner:Object.assign({},storeOwner.value), storeSite:Object.assign({},storeSite.value), storeRows:storeRows.value, skuMapRows:skuMapRows.value, prodRows:prodRows.value }));
+      dl('config.json', JSON.stringify({ v:now, P:Object.assign({},P), keySPUs:[...keySPUs.value], spuRows:spuRows.value, storeOwner:Object.assign({},storeOwner.value), storeSite:Object.assign({},storeSite.value), storeRows:storeRows.value, skuMapRows:skuMapRows.value, prodRows:prodRows.value, spuMasterRows:spuMasterRows.value }));
       await new Promise(r=>setTimeout(r,350));
       dl('actions.json', JSON.stringify({ v:now, actions:actions.value }));
       for(let i=0;i<n;i++){ await new Promise(r=>setTimeout(r,350)); dl('data_'+i+'.json', gz.slice(i*CH,(i+1)*CH)); }
@@ -1895,7 +1949,8 @@ const app = createApp({
       me,allOwners,scopeHint,setScope,toggleViewOwner,pub,pubStatus,accountCloudOk,savePubCfg,publishAll,manualPublish,cloudSyncMsg,
       spuRows,storeRows,skuMapRows,storeSite,spuImportText,storeImportText,skuMapImportText,spuImportMode,storeImportMode,skuMapImportMode,maintImporting,
       prodRows,prodImportText,prodImportMode,prodName,saveProdRows,importProdRows,importProdText,delProdRow,clearProdRows,exportProdTemplate,exportProdRows,
-      aggTotals,CHART_METRICS,dimChartSel,saveDimChartSel,
+      spuMasterRows,spuMasterImportText,spuMasterImportMode,saveSpuMasterRows,importSpuMasterRows,importSpuMasterText,delSpuMasterRow,clearSpuMasterRows,exportSpuMasterTemplate,exportSpuMasterRows,
+      alertSummary,spuProdName,spuMasterStatus,CHART_METRICS,dimChartSel,saveDimChartSel,
       saveSpuRows,importSpuRows,importSpuText,delSpuRow,clearSpuRows,exportSpuTemplate,exportSpuRows,
       saveStoreRows,importStoreRows,importStoreText,delStoreRow,clearStoreRows,exportStoreTemplate,exportStoreRows,
       saveSkuMapRows,importSkuMapRows,importSkuMapText,delSkuMapRow,clearSkuMapRows,exportSkuMapTemplate,exportSkuMapRows,onMaintFile };
