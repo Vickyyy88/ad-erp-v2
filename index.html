@@ -76,6 +76,41 @@
   textarea:focus { border-color:#2563eb; outline:none; }
   .hint { margin-top:6px; font-size:12px; color:#8a94a6; }
   .delta { margin-top:6px; font-size:12px; color:#8a94a6; }
+  .totals-strip { display:flex; flex-wrap:wrap; gap:4px 16px; background:#fff; border:1px solid #eef2f9; border-radius:12px;
+    padding:10px 14px; margin-bottom:12px; font-size:13px; color:#5a6478; align-items:center; }
+  .totals-strip b { color:#17233f; font-variant-numeric:tabular-nums; }
+  .totals-strip .t-lead { font-weight:700; color:#2563eb; }
+  .totals-strip .t-sep { color:#c0c4cc; margin-left:2px; font-weight:700; }
+  .pval { display:inline-block; min-width:95px; padding:6px 8px; background:#f5f7fa; border-radius:6px; color:#17233f; font-weight:600; }
+  @media (max-width:768px){
+    .layout { flex-direction:column; }
+    .sidebar { width:100%; flex-direction:row; flex-wrap:wrap; align-items:center; padding:8px 10px; gap:4px; }
+    .logo { padding:8px 10px; border-bottom:none; font-size:15px; }
+    .menu { display:flex; flex:1; min-width:0; overflow-x:auto; overflow-y:hidden; padding:4px; gap:4px; }
+    .menu-group { margin-bottom:0; flex-shrink:0; }
+    .menu-group-title { padding:8px 10px; font-size:13px; white-space:nowrap; }
+    .menu-group.open .menu-sub { display:flex; padding:0 0 0 2px; }
+    .menu-item { padding:7px 10px; white-space:nowrap; }
+    .menu-item .dot { display:none; }
+    .userbar { border-top:none; padding:4px 6px; display:flex; align-items:center; gap:8px; margin-left:auto; }
+    .userbar b { margin-bottom:0; }
+    .userbar .el-button { width:auto !important; margin-top:0 !important; }
+    .main { padding:12px 10px; overflow-x:hidden; }
+    .kpi-row { grid-template-columns:repeat(auto-fit,minmax(128px,1fr)) !important; gap:8px; }
+    .kpi-card { padding:10px 12px; }
+    .kpi-card .value { font-size:18px; }
+    .login-card { width:92%; padding:26px; }
+    .el-dialog { width:94% !important; margin:4vh auto !important; }
+    .chart { height:240px; }
+    .toolbar { gap:6px; }
+    .toolbar .el-tabs { margin-left:0 !important; }
+    .prow label { width:110px; }
+    .prow input { width:80px; }
+    .pval { min-width:70px; }
+    .page-title { font-size:17px; }
+    .page-desc { gap:6px; }
+    .el-table { font-size:12px; }
+  }
 </style>
 </head>
 <body>
@@ -101,7 +136,7 @@
   <!-- 主布局 -->
   <div v-else class="layout">
     <div class="sidebar">
-      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.0</span></div>
+      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.5</span></div>
       <div class="menu">
         <div v-for="g in menus" :key="g.key" class="menu-group" :class="{open: openGroups[g.key] !== false}">
           <div class="menu-group-title" @click="openGroups[g.key] = openGroups[g.key] === false"><span class="dot"></span>{{g.name}}<span class="arrow">▶</span></div>
@@ -148,6 +183,7 @@
           <div class="kpi-card"><div class="label">ACOS</div><div class="value" :class="kpi.acos>0.4?'red':'green'">{{pct(kpi.acos)}}</div><div class="delta">对比 {{pct(kpi.prevAcos)}}</div></div>
           <div class="kpi-card"><div class="label">ROAS</div><div class="value" :class="kpi.roas>=2?'green':''">{{kpi.roas?kpi.roas.toFixed(2):'-'}}</div></div>
           <div class="kpi-card"><div class="label">CPA</div><div class="value">{{kpi.cpa?'$'+fmtN(kpi.cpa):'-'}}</div></div>
+          <div class="kpi-card"><div class="label">CPC</div><div class="value">{{kpi.cpc?'$'+fmtN(kpi.cpc):'-'}}</div><div class="delta">对比 ${{kpi.prevCpc?fmtN(kpi.prevCpc):'-'}}</div></div>
         </div>
         <div class="kpi-row" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
           <div class="kpi-card"><div class="label">异常 SPU / SKU / 活动</div><div class="value red">{{kpi.alertS}} / {{kpi.alertK}} / {{kpi.alertC}}</div></div>
@@ -282,9 +318,44 @@
         </div>
       </template>
 
-      <!-- ========== 重点SPU维护 ========== -->
+      <!-- ========== 参数查看（运营只读） ========== -->
+      <template v-if="page==='params-view'">
+        <div class="page-title">参数查看</div>
+        <div class="page-desc">以下为管理员设置的预警判定参数（只读），帮助理解预警中心的判定逻辑；如需调整请联系管理员</div>
+        <div class="card" style="max-width:820px">
+          <h3>预警参数（左/右两列 = 重点品 / 非重点品）</h3>
+          <div class="prow"><label>ACOS上限</label><span class="pval">{{P.acosK}}</span><span class="pval">{{P.acosN}}</span></div>
+          <div class="prow"><label>ACOS飙升倍数</label><span class="pval">{{P.spikeK}}</span><span class="pval">{{P.spikeN}}</span></div>
+          <div class="prow"><label>ACOS判定最低花费$</label><span class="pval">{{P.minCostK}}</span><span class="pval">{{P.minCostN}}</span></div>
+          <div class="prow"><label>高花费无转化阈值$</label><span class="pval">{{P.costK}}</span><span class="pval">{{P.costN}}</span></div>
+          <div class="prow"><label>有点击无转化阈值（次）</label><span class="pval">{{P.clickK}}</span><span class="pval">{{P.clickN}}</span></div>
+          <div class="prow"><label>有曝光无点击阈值（曝光量）</label><span class="pval">{{P.impK}}</span><span class="pval">{{P.impN}}</span></div>
+          <div class="prow"><label>转化率CVR目标</label><span class="pval">{{P.cvrK}}</span><span class="pval">{{P.cvrN}}</span></div>
+          <div class="prow"><label>CPA倍数（×客单价）</label><span class="pval">{{P.cpaMulK}}</span><span class="pval">{{P.cpaMulN}}</span></div>
+          <div class="hint" style="margin-top:10px;line-height:1.8">优先级：重点品未投放 → 长期无花费 → 无曝光 → 有曝光无点击 → 高花费无转化 → 有点击无转化 → <b>转化率偏低</b> → ACOS飙升 → ACOS偏高 → CPA偏高。<br>转化率偏低时，系统建议先优化listing（图片、标题、价格、评论），再调整广告。</div>
+        </div>
+      </template>
+
+      <!-- ========== 重点品清单（运营只读+导出） ========== -->
+      <template v-if="page==='keyspu-view'">
+        <div class="page-title">重点品清单</div>
+        <div class="page-desc">管理员维护的重点品列表（只读），可以导出；如需新增或移除请联系管理员</div>
+        <div class="card">
+          <div class="toolbar">
+            <el-button type="primary" plain @click="exportSpuRows">导出清单</el-button>
+            <span style="margin-left:auto;color:#909399;font-size:13px">共 {{spuRows.length}} 个重点品</span>
+          </div>
+          <el-table :data="spuRows" size="small" stripe max-height="520" border>
+            <el-table-column prop="site" label="站点" width="150"><template #default="s">{{s.row.site||'全站点'}}</template></el-table-column>
+            <el-table-column prop="spu" label="公司SPU" width="170" sortable></el-table-column>
+            <el-table-column prop="note" label="备注" min-width="240" show-overflow-tooltip></el-table-column>
+          </el-table>
+        </div>
+      </template>
+
+      <!-- ========== 重点品维护 ========== -->
       <template v-if="page==='spu-maint'">
-        <div class="page-title">重点SPU维护</div>
+        <div class="page-title">重点品维护</div>
         <div class="page-desc">按站点维护重点品公司SPU（站点留空=全站点重点）；重点品与非重点品使用不同预警参数</div>
         <div class="card">
           <div class="toolbar">
@@ -373,31 +444,60 @@
         </div>
       </template>
 
+      <!-- ========== 产品资料 ========== -->
+      <template v-if="page==='prod'">
+        <div class="page-title">产品资料</div>
+        <div class="page-desc">维护 站点 / 公司SPU / 公司SKU / 产品名称（站点留空 = 全站点通用，同一SKU可只在美国站有资料）；保存后预警中心各维度表格会在SKU旁显示产品名称</div>
+        <div class="card">
+          <div class="toolbar">
+            <el-button type="primary" plain @click="exportProdTemplate">下载导入模板</el-button>
+            <el-button type="primary" plain @click="$refs.prodFile.click()">上传Excel</el-button>
+            <input ref="prodFile" type="file" accept=".xlsx,.csv,.txt" style="display:none" @change="onMaintFile($event,'prod')">
+            <el-radio-group v-model="prodImportMode" size="small">
+              <el-radio-button value="append">追加/更新</el-radio-button>
+              <el-radio-button value="replace">覆盖导入</el-radio-button>
+            </el-radio-group>
+            <el-button type="primary" @click="saveProdRows()">保存</el-button>
+            <el-button plain @click="exportProdRows">导出</el-button>
+            <el-button type="danger" plain @click="clearProdRows">清空</el-button>
+            <span style="margin-left:auto;color:#909399;font-size:13px">当前 {{prodRows.length}} 条产品资料</span>
+          </div>
+          <el-input v-model="prodImportText" type="textarea" :rows="3" placeholder="也可直接粘贴：每行 站点,公司SPU,公司SKU,产品名称（站点留空=全站点通用）"></el-input>
+          <el-button size="small" style="margin-top:8px" @click="importProdText" :loading="maintImporting">解析粘贴内容</el-button>
+          <el-table :data="prodRows" size="small" stripe max-height="430" style="margin-top:14px" border>
+            <el-table-column prop="site" label="站点" width="120" sortable><template #default="s"><el-input v-model="s.row.site" size="small" placeholder="如：美国站"></el-input></template></el-table-column>
+            <el-table-column prop="spu" label="公司SPU" width="130" sortable><template #default="s"><el-input v-model="s.row.spu" size="small" placeholder="公司SPU"></el-input></template></el-table-column>
+            <el-table-column prop="sku" label="公司SKU" width="140" sortable><template #default="s"><el-input v-model="s.row.sku" size="small" placeholder="公司SKU"></el-input></template></el-table-column>
+            <el-table-column label="产品名称" min-width="220"><template #default="s"><el-input v-model="s.row.name" size="small" placeholder="产品名称"></el-input></template></el-table-column>
+            <el-table-column prop="status" label="状态" width="100"><template #default="s"><el-tag size="small" effect="plain">{{s.row.status||'已保存'}}</el-tag></template></el-table-column>
+            <el-table-column label="操作" width="90"><template #default="s"><el-button size="small" type="danger" plain @click="delProdRow(s.row)">删除</el-button></template></el-table-column>
+          </el-table>
+        </div>
+      </template>
+
       <!-- ========== 预警中心 ========== -->
       <template v-if="page==='alert'">
         <div class="page-title">预警中心</div>
         <div class="page-desc">红色=需立即处理；黄色=关注；灰白=正常/无需处理</div>
         <div class="toolbar">
           <el-date-picker v-model="range" type="daterange" range-separator="至" start-placeholder="开始" end-placeholder="结束" value-format="x" @change="refreshAll" style="width:250px"></el-date-picker>
-          <el-tag effect="plain">统计 {{fmtD(curStart)}} ~ {{fmtD(curEnd)}}（含首尾）｜ 对比 {{fmtD(prevStart)}} ~ {{fmtD(prevEnd)}}</el-tag>
-          <el-radio-group v-model="cmpMode" size="small" style="margin-left:6px">
+          <el-tag effect="plain">统计 {{fmtD(curStart)}} ~ {{fmtD(curEnd)}} ｜ 对比 {{fmtD(prevStart)}} ~ {{fmtD(prevEnd)}}</el-tag>
+          <el-radio-group v-model="cmpMode" size="small">
             <el-radio-button value="hb">环比</el-radio-button>
             <el-radio-button value="tb">同比</el-radio-button>
           </el-radio-group>
-          <el-tabs v-model="alertDim" style="margin-left:10px">
-            <el-tab-pane label="SPU维度" name="spu"></el-tab-pane>
-            <el-tab-pane label="SKU维度" name="sku"></el-tab-pane>
-            <el-tab-pane label="ASIN维度" name="asin"></el-tab-pane>
-            <el-tab-pane label="广告活动维度" name="camp"></el-tab-pane>
+          <el-tabs v-model="alertDim">
+            <el-tab-pane label="SPU分析" name="spu"></el-tab-pane>
+            <el-tab-pane label="SKU分析" name="sku"></el-tab-pane>
+            <el-tab-pane label="ASIN分析" name="asin"></el-tab-pane>
+            <el-tab-pane label="活动分析" name="camp"></el-tab-pane>
           </el-tabs>
-          <el-input v-model="qText" :placeholder="'搜索'+({spu:'SPU',sku:'SKU',asin:'ASIN',camp:'广告活动'}[alertDim]||'')" clearable style="width:230px;margin-left:12px"></el-input>
-        </div>
-        <div class="toolbar">
+          <el-select-v2 v-if="alertDim==='spu'" v-model="fSpu" :options="optOf(spuOptions)" placeholder="SPU" clearable filterable style="width:130px"></el-select-v2>
+          <el-select-v2 v-else-if="alertDim==='sku'" v-model="fSku" :options="optOf(skuOptions)" placeholder="SKU" clearable filterable style="width:150px"></el-select-v2>
+          <el-select-v2 v-else-if="alertDim==='asin'" v-model="fAsin" :options="optOf(asinOptions)" placeholder="ASIN" clearable filterable style="width:140px"></el-select-v2>
+          <el-input v-else v-model="qText" placeholder="搜索广告活动" clearable style="width:200px"></el-input>
           <el-select-v2 v-model="fOwner" :options="optOf(owners)" placeholder="负责人" clearable filterable style="width:120px"></el-select-v2>
           <el-select-v2 v-model="fStore" :options="optOf(stores)" placeholder="店铺" clearable filterable style="width:130px"></el-select-v2>
-          <el-select-v2 v-model="fSpu" :options="optOf(spuOptions)" placeholder="SPU" clearable filterable style="width:125px"></el-select-v2>
-          <el-select-v2 v-model="fSku" :options="optOf(skuOptions)" placeholder="SKU" clearable filterable style="width:145px"></el-select-v2>
-          <el-select-v2 v-model="fAsin" :options="optOf(asinOptions)" placeholder="ASIN" clearable filterable style="width:130px"></el-select-v2>
           <el-select v-model="fWarn" placeholder="预警类型" clearable style="width:140px">
             <el-option v-for="w in warnTypes" :key="w" :label="w" :value="w"></el-option>
           </el-select>
@@ -413,6 +513,37 @@
           <el-button type="primary" plain @click="exportExcel">导出Excel</el-button>
           <span style="margin-left:auto;color:#909399;font-size:13px">共 {{filtered.length}} 行，异常 {{filtered.filter(x=>x.warn!=='正常').length}} 行</span>
         </div>
+        <div class="card" style="padding:12px 14px 8px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <b style="font-size:14px;color:#17233f">趋势图表</b>
+            <span style="font-size:12px;color:#909399">随下方筛选联动（含汇总条），勾选要查看的指标：</span>
+            <el-checkbox-group v-model="dimChartSel[alertDim]" size="small" @change="saveDimChartSel" style="margin-left:auto">
+              <el-checkbox-button v-for="m in CHART_METRICS" :key="m.k" :value="m.k">{{m.label}}</el-checkbox-button>
+            </el-checkbox-group>
+          </div>
+          <div id="dim-chart" class="chart" style="height:300px"></div>
+        </div>
+        <div class="totals-strip">
+          <span class="t-lead">当前筛选合计（{{aggTotals.n}} 行）</span>
+          <span>曝光 <b>{{fmtN(aggTotals.imp)}}</b></span>
+          <span>点击 <b>{{fmtN(aggTotals.clicks)}}</b></span>
+          <span>CTR <b>{{pct(aggTotals.ctr)}}</b></span>
+          <span>CPC <b>${{aggTotals.cpc?fmtN(aggTotals.cpc):'-'}}</b></span>
+          <span>订单 <b>{{fmtN(aggTotals.orders)}}</b></span>
+          <span>花费 <b>${{fmtN(aggTotals.cost)}}</b></span>
+          <span>CVR <b>{{pct(aggTotals.cvr)}}</b></span>
+          <span>销售额 <b>${{fmtN(aggTotals.sales)}}</b></span>
+          <span>ACOS <b>{{pct(aggTotals.acos)}}</b></span>
+          <span>ROAS <b>{{aggTotals.roas?fmtN(aggTotals.roas):'-'}}</b></span>
+          <span>CPA <b>${{aggTotals.cpa?fmtN(aggTotals.cpa):'-'}}</b></span>
+          <span class="t-sep">对比期</span>
+          <span>曝光 <b>{{fmtN(aggTotals.prevImp)}}</b></span>
+          <span>点击 <b>{{fmtN(aggTotals.prevClicks)}}</b></span>
+          <span>订单 <b>{{fmtN(aggTotals.prevOrders)}}</b></span>
+          <span>花费 <b>${{fmtN(aggTotals.prevCost)}}</b></span>
+          <span>销售额 <b>${{fmtN(aggTotals.prevSales)}}</b></span>
+          <span>ACOS <b>{{pct(aggTotals.lastAcos)}}</b></span>
+        </div>
         <div class="card" style="padding:0 0 10px">
           <el-table :data="pagedRows" size="small" stripe max-height="620" border :row-class-name="rowCls"
                     sortable="custom" @sort-change="onSort" @selection-change="onSelectRows" @header-dragend="onColResize">
@@ -421,34 +552,33 @@
             <el-table-column prop="dimName" :label="alertDim==='spu'?'SPU':alertDim==='sku'?'SKU':alertDim==='asin'?'ASIN':'广告活动'" :width="cw('dimName',130)" fixed sortable show-overflow-tooltip></el-table-column>
             <el-table-column v-if="alertDim==='asin' && colOn('spuText')" prop="spuText" label="SPU" :width="cw('spuText',88)" sortable show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{s.row.spuText}}</span></template></el-table-column>
             <el-table-column v-if="alertDim==='asin' && colOn('skuText')" prop="skuText" label="SKU" :width="cw('skuText',102)" sortable show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{s.row.skuText}}</span></template></el-table-column>
+            <el-table-column v-if="alertDim==='asin'" label="产品名称" :width="cw('prod',150)" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{prodName(s.row.store,(s.row.skuText||'').split(',')[0])}}</span></template></el-table-column>
+            <el-table-column v-if="alertDim!=='asin'" label="产品名称" :width="cw('prod',150)" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{alertDim==='sku'?prodName(s.row.store,s.row.dimName):prodName(s.row.store,(s.row.skuText||'').split(',')[0])}}</span></template></el-table-column>
             <el-table-column prop="owner" label="负责人" :width="cw('owner',74)" sortable show-overflow-tooltip></el-table-column>
             <el-table-column v-if="alertDim!=='camp'" prop="key" label="重点品" :width="cw('key',60)" sortable><template #default="s">{{s.row.key?'★':''}}</template></el-table-column>
             <el-table-column v-if="alertDim==='camp'" prop="hasKey" label="含重点品" :width="cw('hasKey',70)" sortable><template #default="s">{{s.row.hasKey?'★':''}}</template></el-table-column>
             <el-table-column v-if="colOn('imp')" label="曝光" :width="cw('imp',72)" align="right" sortable prop="imp"><template #default="s"><span class="num">{{fmtN(s.row.imp)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('clicks')" label="点击" :width="cw('clicks',64)" align="right" sortable prop="clicks"><template #default="s"><span class="num">{{fmtN(s.row.clicks)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('ctr')" label="CTR" :width="cw('ctr',66)" align="right" sortable prop="ctr"><template #default="s">{{pct(s.row.ctr)}}</template></el-table-column>
-            <el-table-column v-if="colOn('cost')" label="花费$" :width="cw('cost',78)" align="right" sortable prop="cost"><template #default="s"><span class="num">{{fmtN(s.row.cost)}}</span></template></el-table-column>
+            <el-table-column v-if="colOn('cpc')" label="CPC$" :width="cw('cpc',70)" align="right" sortable prop="cpc"><template #default="s">{{s.row.cpc?fmtN(s.row.cpc):'-'}}</template></el-table-column>
             <el-table-column v-if="colOn('orders')" label="订单" :width="cw('orders',62)" align="right" sortable prop="orders"><template #default="s"><span class="num">{{fmtN(s.row.orders)}}</span></template></el-table-column>
-            <el-table-column v-if="colOn('sales')" label="销售额$" :width="cw('sales',82)" align="right" sortable prop="sales"><template #default="s"><span class="num">{{fmtN(s.row.sales)}}</span></template></el-table-column>
+            <el-table-column v-if="colOn('cost')" label="花费$" :width="cw('cost',78)" align="right" sortable prop="cost"><template #default="s"><span class="num">{{fmtN(s.row.cost)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('cvr')" label="CVR" :width="cw('cvr',66)" align="right" sortable prop="cvr"><template #default="s">{{pct(s.row.cvr)}}</template></el-table-column>
-            <el-table-column v-if="colOn('cpa')" label="CPA$" :width="cw('cpa',72)" align="right" sortable prop="cpa"><template #default="s">{{s.row.cpa?fmtN(s.row.cpa):'-'}}</template></el-table-column>
+            <el-table-column v-if="colOn('sales')" label="销售额$" :width="cw('sales',82)" align="right" sortable prop="sales"><template #default="s"><span class="num">{{fmtN(s.row.sales)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('acos')" label="ACOS" :width="cw('acos',74)" align="right" sortable prop="acos"><template #default="s"><span :class="s.row.acos>0.4?'warn-red':''">{{pct(s.row.acos)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('roas')" label="ROAS" :width="cw('roas',70)" align="right" sortable prop="roas"><template #default="s">{{s.row.roas?fmtN(s.row.roas):'-'}}</template></el-table-column>
+            <el-table-column v-if="colOn('cpa')" label="CPA$" :width="cw('cpa',72)" align="right" sortable prop="cpa"><template #default="s">{{s.row.cpa?fmtN(s.row.cpa):'-'}}</template></el-table-column>
             <el-table-column v-if="colOn('prevImp')" label="对比曝光" :width="cw('prevImp',80)" align="right" sortable prop="prevImp"><template #default="s"><span class="num">{{fmtN(s.row.prevImp)}}</span></template></el-table-column>
-            <el-table-column v-if="colOn('impHb')" label="曝光对比%" :width="cw('impHb',86)" align="right" sortable prop="impHb"><template #default="s"><span :class="Math.abs(s.row.impHb)>0.5?'warn-red':''">{{pct(s.row.impHb)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('prevClicks')" label="对比点击" :width="cw('prevClicks',76)" align="right" sortable prop="prevClicks"><template #default="s"><span class="num">{{fmtN(s.row.prevClicks)}}</span></template></el-table-column>
-            <el-table-column v-if="colOn('clicksHb')" label="点击对比%" :width="cw('clicksHb',86)" align="right" sortable prop="clicksHb"><template #default="s"><span :class="Math.abs(s.row.clicksHb)>0.5?'warn-red':''">{{pct(s.row.clicksHb)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('prevCtr')" label="对比CTR" :width="cw('prevCtr',76)" align="right" sortable prop="prevCtr"><template #default="s">{{pct(s.row.prevCtr)}}</template></el-table-column>
-            <el-table-column v-if="colOn('prevCvr')" label="对比CVR" :width="cw('prevCvr',76)" align="right" sortable prop="prevCvr"><template #default="s">{{pct(s.row.prevCvr)}}</template></el-table-column>
+            <el-table-column v-if="colOn('prevCpc')" label="对比CPC$" :width="cw('prevCpc',82)" align="right" sortable prop="prevCpc"><template #default="s">{{s.row.prevCpc?fmtN(s.row.prevCpc):'-'}}</template></el-table-column>
             <el-table-column v-if="colOn('prevOrders')" label="对比订单" :width="cw('prevOrders',76)" align="right" sortable prop="prevOrders"><template #default="s"><span class="num">{{fmtN(s.row.prevOrders)}}</span></template></el-table-column>
-            <el-table-column v-if="colOn('ordersHb')" label="订单对比%" :width="cw('ordersHb',86)" align="right" sortable prop="ordersHb"><template #default="s"><span :class="Math.abs(s.row.ordersHb)>0.5?'warn-red':''">{{pct(s.row.ordersHb)}}</span></template></el-table-column>
-            <el-table-column v-if="colOn('prevSales')" label="对比销售额$" :width="cw('prevSales',92)" align="right" sortable prop="prevSales"><template #default="s"><span class="num">{{fmtN(s.row.prevSales)}}</span></template></el-table-column>
-            <el-table-column v-if="colOn('salesHb')" label="销售额对比%" :width="cw('salesHb',92)" align="right" sortable prop="salesHb"><template #default="s"><span :class="Math.abs(s.row.salesHb)>0.5?'warn-red':''">{{pct(s.row.salesHb)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('prevCost')" label="对比花费$" :width="cw('prevCost',86)" align="right" sortable prop="prevCost"><template #default="s"><span class="num">{{fmtN(s.row.prevCost)}}</span></template></el-table-column>
-            <el-table-column v-if="colOn('costHb')" label="花费对比%" :width="cw('costHb',86)" align="right" sortable prop="costHb"><template #default="s"><span :class="Math.abs(s.row.costHb)>0.5?'warn-red':''">{{pct(s.row.costHb)}}</span></template></el-table-column>
+            <el-table-column v-if="colOn('prevCvr')" label="对比CVR" :width="cw('prevCvr',76)" align="right" sortable prop="prevCvr"><template #default="s">{{pct(s.row.prevCvr)}}</template></el-table-column>
+            <el-table-column v-if="colOn('prevSales')" label="对比销售额$" :width="cw('prevSales',92)" align="right" sortable prop="prevSales"><template #default="s"><span class="num">{{fmtN(s.row.prevSales)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('lastAcos')" label="对比ACOS" :width="cw('lastAcos',84)" align="right" sortable prop="lastAcos"><template #default="s">{{pct(s.row.lastAcos)}}</template></el-table-column>
-            <el-table-column v-if="colOn('prevCpa')" label="对比CPA$" :width="cw('prevCpa',82)" align="right" sortable prop="prevCpa"><template #default="s">{{s.row.prevCpa?fmtN(s.row.prevCpa):'-'}}</template></el-table-column>
             <el-table-column v-if="colOn('prevRoas')" label="对比ROAS" :width="cw('prevRoas',82)" align="right" sortable prop="prevRoas"><template #default="s">{{s.row.prevRoas?fmtN(s.row.prevRoas):'-'}}</template></el-table-column>
+            <el-table-column v-if="colOn('prevCpa')" label="对比CPA$" :width="cw('prevCpa',82)" align="right" sortable prop="prevCpa"><template #default="s">{{s.row.prevCpa?fmtN(s.row.prevCpa):'-'}}</template></el-table-column>
             <el-table-column label="预警" :width="cw('warn',108)" sortable prop="warn"><template #default="s"><span class="warn-tag" :class="warnCls(s.row.warn)">{{s.row.warn}}</span></template></el-table-column>
             <el-table-column label="优化建议" :width="cw('suggest',200)" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{suggest(s.row)}}</span></template></el-table-column>
 
@@ -466,30 +596,34 @@
       <el-dialog v-model="drillVisible" :title="drillTitle" width="1280px" top="5vh">
         <el-table :data="drillData" size="small" max-height="430" border :row-class-name="rowCls">
           <el-table-column prop="name" :label="alertDim==='spu'&&drillLevel===1?'SKU':alertDim==='camp'?'ASIN/Listing':'广告活动'" min-width="155" fixed sortable show-overflow-tooltip></el-table-column>
+          <el-table-column v-if="alertDim==='spu'&&drillLevel===1" label="产品名称" min-width="140" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{prodName(drillBase?drillBase.store:'',s.row.name)}}</span></template></el-table-column>
           <el-table-column v-if="!(alertDim==='spu'&&drillLevel===1)" label="SKU" min-width="120" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{s.row.skuText}}</span></template></el-table-column>
+          <el-table-column v-if="!(alertDim==='spu'&&drillLevel===1)" label="产品名称" min-width="140" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{prodName(drillBase?drillBase.store:'',(s.row.skuText||'').split(',')[0])}}</span></template></el-table-column>
           <el-table-column v-if="alertDim==='spu'&&drillLevel===1" label="ASIN数" width="70" align="right" sortable :sort-method="(a,b)=>(a.asinText?a.asinText.split(',').length:0)-(b.asinText?b.asinText.split(',').length:0)"><template #default="s"><span class="num">{{s.row.asinText?s.row.asinText.split(',').length:0}}</span></template></el-table-column>
           <el-table-column v-if="alertDim==='camp'" prop="price" label="价格$" width="80" align="right" sortable><template #default="s"><span class="num">{{s.row.price?fmtN(s.row.price):'-'}}</span></template></el-table-column>
           <el-table-column label="重点" width="52" sortable prop="key"><template #default="s">{{s.row.key?'★':''}}</template></el-table-column>
           <el-table-column label="曝光" width="82" align="right" sortable prop="imp"><template #default="s"><span class="num">{{fmtN(s.row.imp)}}</span></template></el-table-column>
           <el-table-column label="点击" width="66" align="right" sortable prop="clicks"><template #default="s"><span class="num">{{fmtN(s.row.clicks)}}</span></template></el-table-column>
           <el-table-column label="CTR" width="66" align="right" sortable prop="ctr"><template #default="s">{{pct(s.row.ctr)}}</template></el-table-column>
-          <el-table-column label="花费$" width="84" align="right" sortable prop="cost"><template #default="s"><span class="num">{{fmtN(s.row.cost)}}</span></template></el-table-column>
+          <el-table-column label="CPC$" width="70" align="right" sortable prop="cpc"><template #default="s">{{s.row.cpc?fmtN(s.row.cpc):'-'}}</template></el-table-column>
           <el-table-column label="订单" width="62" align="right" sortable prop="orders"><template #default="s"><span class="num">{{fmtN(s.row.orders)}}</span></template></el-table-column>
-          <el-table-column label="销售额$" width="84" align="right" sortable prop="sales"><template #default="s"><span class="num">{{fmtN(s.row.sales)}}</span></template></el-table-column>
+          <el-table-column label="花费$" width="84" align="right" sortable prop="cost"><template #default="s"><span class="num">{{fmtN(s.row.cost)}}</span></template></el-table-column>
           <el-table-column label="CVR" width="66" align="right" sortable prop="cvr"><template #default="s">{{pct(s.row.cvr)}}</template></el-table-column>
-          <el-table-column label="CPA$" width="76" align="right" sortable prop="cpa"><template #default="s">{{s.row.cpa?fmtN(s.row.cpa):'-'}}</template></el-table-column>
+          <el-table-column label="销售额$" width="84" align="right" sortable prop="sales"><template #default="s"><span class="num">{{fmtN(s.row.sales)}}</span></template></el-table-column>
           <el-table-column label="ACOS" width="76" align="right" sortable prop="acos"><template #default="s"><span :class="s.row.acos>0.4?'warn-red':''">{{pct(s.row.acos)}}</span></template></el-table-column>
           <el-table-column label="ROAS" width="70" align="right" sortable prop="roas"><template #default="s">{{s.row.roas?fmtN(s.row.roas):'-'}}</template></el-table-column>
+          <el-table-column label="CPA$" width="76" align="right" sortable prop="cpa"><template #default="s">{{s.row.cpa?fmtN(s.row.cpa):'-'}}</template></el-table-column>
           <el-table-column label="对比曝光" width="82" align="right" sortable prop="prevImp"><template #default="s"><span class="num">{{fmtN(s.row.prevImp)}}</span></template></el-table-column>
           <el-table-column label="对比点击" width="76" align="right" sortable prop="prevClicks"><template #default="s"><span class="num">{{fmtN(s.row.prevClicks)}}</span></template></el-table-column>
           <el-table-column label="对比CTR" width="76" align="right" sortable prop="prevCtr"><template #default="s">{{pct(s.row.prevCtr)}}</template></el-table-column>
-          <el-table-column label="对比CVR" width="76" align="right" sortable prop="prevCvr"><template #default="s">{{pct(s.row.prevCvr)}}</template></el-table-column>
+          <el-table-column label="对比CPC$" width="82" align="right" sortable prop="prevCpc"><template #default="s">{{s.row.prevCpc?fmtN(s.row.prevCpc):'-'}}</template></el-table-column>
           <el-table-column label="对比订单" width="76" align="right" sortable prop="prevOrders"><template #default="s"><span class="num">{{fmtN(s.row.prevOrders)}}</span></template></el-table-column>
-          <el-table-column label="对比销售额$" width="92" align="right" sortable prop="prevSales"><template #default="s"><span class="num">{{fmtN(s.row.prevSales)}}</span></template></el-table-column>
           <el-table-column label="对比花费$" width="86" align="right" sortable prop="prevCost"><template #default="s"><span class="num">{{fmtN(s.row.prevCost)}}</span></template></el-table-column>
+          <el-table-column label="对比CVR" width="76" align="right" sortable prop="prevCvr"><template #default="s">{{pct(s.row.prevCvr)}}</template></el-table-column>
+          <el-table-column label="对比销售额$" width="92" align="right" sortable prop="prevSales"><template #default="s"><span class="num">{{fmtN(s.row.prevSales)}}</span></template></el-table-column>
           <el-table-column label="对比ACOS" width="84" align="right" sortable prop="lastAcos"><template #default="s">{{pct(s.row.lastAcos)}}</template></el-table-column>
-          <el-table-column label="对比CPA$" width="86" align="right" sortable prop="prevCpa"><template #default="s">{{s.row.prevCpa?fmtN(s.row.prevCpa):'-'}}</template></el-table-column>
           <el-table-column label="对比ROAS" width="86" align="right" sortable prop="prevRoas"><template #default="s">{{s.row.prevRoas?fmtN(s.row.prevRoas):'-'}}</template></el-table-column>
+          <el-table-column label="对比CPA$" width="86" align="right" sortable prop="prevCpa"><template #default="s">{{s.row.prevCpa?fmtN(s.row.prevCpa):'-'}}</template></el-table-column>
           <el-table-column label="预警" width="112" sortable prop="warn"><template #default="s"><span class="warn-tag" :class="warnCls(s.row.warn)">{{s.row.warn}}</span></template></el-table-column>
           <el-table-column label="优化建议" min-width="170"><template #default="s"><span style="font-size:12px">{{suggest(s.row)}}</span></template></el-table-column>
           <el-table-column label="操作" width="110" fixed="right" resizable="false"><template #default="s">
@@ -506,24 +640,32 @@
           <el-table-column prop="date" label="日期" width="95" sortable fixed></el-table-column>
           <el-table-column prop="camp" label="广告活动" min-width="160" show-overflow-tooltip></el-table-column>
           <el-table-column prop="sku" label="公司SKU" width="125" sortable show-overflow-tooltip></el-table-column>
+          <el-table-column label="产品名称" width="150" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{prodName(drillBase?drillBase.store:'',s.row.sku)}}</span></template></el-table-column>
           <el-table-column prop="sellerSku" label="平台SKU" width="125" sortable show-overflow-tooltip></el-table-column>
           <el-table-column prop="asin" label="ASIN" width="110" sortable></el-table-column>
           <el-table-column prop="price" label="价格$" width="80" align="right" sortable><template #default="s"><span class="num">{{s.row.price?fmtN(s.row.price):'-'}}</span></template></el-table-column>
           <el-table-column label="曝光" width="80" align="right" sortable prop="imp"><template #default="s"><span class="num">{{fmtN(s.row.imp)}}</span></template></el-table-column>
           <el-table-column label="点击" width="66" align="right" sortable prop="clicks"><template #default="s"><span class="num">{{fmtN(s.row.clicks)}}</span></template></el-table-column>
           <el-table-column label="CTR" width="66" align="right" sortable prop="ctr"><template #default="s">{{pct(s.row.ctr)}}</template></el-table-column>
-          <el-table-column label="花费$" width="84" align="right" sortable prop="cost"><template #default="s"><span class="num">{{fmtN(s.row.cost)}}</span></template></el-table-column>
+          <el-table-column label="CPC$" width="70" align="right" sortable prop="cpc"><template #default="s">{{s.row.cpc?fmtN(s.row.cpc):'-'}}</template></el-table-column>
           <el-table-column label="订单" width="62" align="right" sortable prop="orders"><template #default="s"><span class="num">{{fmtN(s.row.orders)}}</span></template></el-table-column>
-          <el-table-column label="销售额$" width="84" align="right" sortable prop="sales"><template #default="s"><span class="num">{{fmtN(s.row.sales)}}</span></template></el-table-column>
+          <el-table-column label="花费$" width="84" align="right" sortable prop="cost"><template #default="s"><span class="num">{{fmtN(s.row.cost)}}</span></template></el-table-column>
           <el-table-column label="CVR" width="66" align="right" sortable prop="cvr"><template #default="s">{{pct(s.row.cvr)}}</template></el-table-column>
+          <el-table-column label="销售额$" width="84" align="right" sortable prop="sales"><template #default="s"><span class="num">{{fmtN(s.row.sales)}}</span></template></el-table-column>
+          <el-table-column label="ACOS" width="76" align="right" sortable prop="acos"><template #default="s"><span :class="s.row.acos>0.4?'warn-red':''">{{pct(s.row.acos)}}</span></template></el-table-column>
+          <el-table-column label="ROAS" width="70" align="right" sortable prop="roas"><template #default="s">{{s.row.roas?fmtN(s.row.roas):'-'}}</template></el-table-column>
+          <el-table-column label="CPA$" width="76" align="right" sortable prop="cpa"><template #default="s">{{s.row.cpa?fmtN(s.row.cpa):'-'}}</template></el-table-column>
           <el-table-column label="对比曝光" width="82" align="right" sortable prop="prevImp"><template #default="s"><span class="num">{{fmtN(s.row.prevImp)}}</span></template></el-table-column>
           <el-table-column label="对比点击" width="76" align="right" sortable prop="prevClicks"><template #default="s"><span class="num">{{fmtN(s.row.prevClicks)}}</span></template></el-table-column>
           <el-table-column label="对比CTR" width="76" align="right" sortable prop="prevCtr"><template #default="s">{{pct(s.row.prevCtr)}}</template></el-table-column>
-          <el-table-column label="对比CVR" width="76" align="right" sortable prop="prevCvr"><template #default="s">{{pct(s.row.prevCvr)}}</template></el-table-column>
+          <el-table-column label="对比CPC$" width="82" align="right" sortable prop="prevCpc"><template #default="s">{{s.row.prevCpc?fmtN(s.row.prevCpc):'-'}}</template></el-table-column>
           <el-table-column label="对比订单" width="76" align="right" sortable prop="prevOrders"><template #default="s"><span class="num">{{fmtN(s.row.prevOrders)}}</span></template></el-table-column>
-          <el-table-column label="对比销售额$" width="92" align="right" sortable prop="prevSales"><template #default="s"><span class="num">{{fmtN(s.row.prevSales)}}</span></template></el-table-column>
           <el-table-column label="对比花费$" width="86" align="right" sortable prop="prevCost"><template #default="s"><span class="num">{{fmtN(s.row.prevCost)}}</span></template></el-table-column>
+          <el-table-column label="对比CVR" width="76" align="right" sortable prop="prevCvr"><template #default="s">{{pct(s.row.prevCvr)}}</template></el-table-column>
+          <el-table-column label="对比销售额$" width="92" align="right" sortable prop="prevSales"><template #default="s"><span class="num">{{fmtN(s.row.prevSales)}}</span></template></el-table-column>
           <el-table-column label="对比ACOS" width="84" align="right" sortable prop="lastAcos"><template #default="s">{{pct(s.row.lastAcos)}}</template></el-table-column>
+          <el-table-column label="对比ROAS" width="86" align="right" sortable prop="prevRoas"><template #default="s">{{s.row.prevRoas?fmtN(s.row.prevRoas):'-'}}</template></el-table-column>
+          <el-table-column label="对比CPA$" width="86" align="right" sortable prop="prevCpa"><template #default="s">{{s.row.prevCpa?fmtN(s.row.prevCpa):'-'}}</template></el-table-column>
         </el-table>
         <template #footer><el-button @click="drillDetailVisible=false">关闭</el-button></template>
       </el-dialog>
@@ -639,15 +781,17 @@
           <ol>
             <li><b>店铺维护</b>：系统管理 → 店铺维护 → 下载模板 → 填店铺/站点/负责人 → 上传并保存。</li>
             <li><b>SKU映射</b>：系统管理 → SKU映射 → 按店铺维护 平台SKU、公司SKU、公司SPU（店铺留空=全店铺通用）→ 保存后自动回填广告数据。</li>
-            <li><b>重点SPU维护</b>：系统管理 → 重点SPU维护 → 按站点导入或粘贴重点品SPU（站点留空=全站点重点，同一产品可只在美国站设重点）。</li>
+            <li><b>重点品维护</b>：系统管理 → 重点品维护 → 按站点导入或粘贴重点品SPU（站点留空=全站点重点，同一产品可只在美国站设重点）。</li>
+            <li><b>产品资料</b>：系统管理 → 产品资料 → 维护 站点/SPU/SKU/产品名称，预警中心各维度表格会在SKU旁自动显示产品名称。</li>
             <li><b>参数维护</b>：重点品/非重点品分开设置 ACOS、曝光、点击率、转化率等阈值。</li>
             <li><b>广告数据</b>：广告管理 → 广告数据 → 上传广告报表；同日期+店铺+SKU+ASIN+活动重复导入会自动覆盖。</li>
             <li><b>发布配置</b>：系统管理 → 参数维护底部填 GitHub Token 并发布，员工电脑即可登录并同步数据。</li>
           </ol>
           <h4>二、总览与预警中心怎么用</h4>
           <ol>
-            <li>总览顶部可按负责人、店铺筛选；不筛选时默认看全部。</li>
-            <li>预警中心支持 SPU → SKU → 广告活动 → 原始Listing行逐级下钻；ASIN维度会同时显示对应SKU/SPU；活动维度会显示活动下所有ASIN/Listing。每一层都带全套对比指标（对比曝光/点击/CTR/CVR/订单/销售额/花费/ACOS/CPA/ROAS），点表头可排序。</li>
+            <li>总览顶部可按负责人、店铺筛选；不筛选时默认看全部。总览的筛选<b>只影响总览</b>，不会影响预警中心。</li>
+            <li>预警中心支持 SPU → SKU → 广告活动 → 原始Listing行逐级下钻；ASIN维度会同时显示对应SKU/SPU/产品名称；活动维度会显示活动下所有ASIN/Listing。每一层都带全套对比指标，点表头可排序。</li>
+            <li>预警中心每个维度上方有<b>趋势图表</b>（勾选指标切换，双纵轴自动区分大数值与小数值）和<b>当前筛选合计</b>汇总条，都随筛选联动；表格列固定顺序：曝光/点击/CTR/CPC/订单/花费/CVR/销售额/ACOS/ROAS/CPA，对比期指标紧随其后。</li>
             <li>预警筛选支持日期、负责人、店铺、SPU、SKU、ASIN、预警类型任意组合；点「列设置」可自定义显示哪些列，拖动列右边框可调整每列宽度（自动记住）。</li>
             <li>勾选多条同类异常后点「批量处理」，可一次填写相同处理动作。</li>
           </ol>
@@ -703,9 +847,10 @@ const app = createApp({
     const openGroups = reactive({ad:true, sys:false, help:true});
     const menus = computed(()=> session.value?.role==='admin'
       ? [{key:'ad',name:'广告管理',children:[{key:'dash',name:'总览'},{key:'alert',name:'预警中心'},{key:'records',name:'处理记录'},{key:'import',name:'广告数据'}]},
-         {key:'sys',name:'系统管理',children:[{key:'spu-maint',name:'重点SPU维护'},{key:'store-maint',name:'店铺维护'},{key:'sku-map',name:'SKU映射'},{key:'params',name:'参数维护'},{key:'users',name:'账号管理'}]},
+         {key:'sys',name:'系统管理',children:[{key:'spu-maint',name:'重点品维护'},{key:'store-maint',name:'店铺维护'},{key:'sku-map',name:'SKU映射'},{key:'prod',name:'产品资料'},{key:'params',name:'参数维护'},{key:'users',name:'账号管理'}]},
          {key:'help',name:'帮助中心',children:[{key:'guide',name:'使用指南'}]}]
       : [{key:'ad',name:'广告管理',children:[{key:'dash',name:'总览'},{key:'alert',name:'预警中心'},{key:'records',name:'处理记录'}]},
+         {key:'sys',name:'系统管理',children:[{key:'params-view',name:'参数查看'},{key:'keyspu-view',name:'重点品清单'}]},
          {key:'help',name:'帮助中心',children:[{key:'guide',name:'使用指南'}]}]);
 
     const rows = shallowRef([]);
@@ -725,6 +870,13 @@ const app = createApp({
     const storeRows = ref(_st.filter(x=>x && x.store));
     let _sm = LS.get('erp2_sku_map', null); if(!Array.isArray(_sm)) _sm = [];
     const skuMapRows = ref(_sm.filter(x=>x && x.platformSku));
+    // 产品资料：站点/SPU/SKU/产品名称（站点留空=全站点通用）
+    let _pd = LS.get('erp2_products', null); if(!Array.isArray(_pd)) _pd = [];
+    const prodRows = ref(_pd.filter(x=>x && x.sku));
+    const prodImportText=ref(''), prodImportMode=ref('append');
+    const prodMap = computed(()=>{ const m={}; for(const p of prodRows.value){ const sku=String(p.sku||'').trim(); if(!sku) continue; const site=String(p.site||'').trim(); const k=site?site+'|'+sku:sku; if(!(k in m)) m[k]=String(p.name||''); } return m; });
+    // 按 店铺→站点 + SKU 匹配产品名称；优先站点精确匹配，其次全站点通用
+    function prodName(store, sku){ const s=String(sku||'').trim(); if(!s) return ''; const site=String(storeSite.value[store]||'').trim(); return prodMap.value[site+'|'+s] || prodMap.value[s] || ''; }
     const skuMapObj = computed(()=>{ const o={}; for(const m of skuMapRows.value){ if(m && m.platformSku){ const st=String(m.store||'').trim(); o[(st?st+'|':'')+String(m.platformSku)]=m; } } return o; });
     // 取映射：优先 店铺|平台SKU，其次 平台SKU（全店铺通用）
     function mapLookup(store, platformSku){ if(!platformSku) return null; const m=skuMapObj.value; return m[String(store)+'|'+String(platformSku)] || m[String(platformSku)] || null; }
@@ -842,11 +994,13 @@ const app = createApp({
       o.ctr=o.imp>0?o.clicks/o.imp:0; o.cvr=o.clicks>0?o.orders/o.clicks:0;
       o.cpa=o.orders>0?o.cost/o.orders:0; o.acos=o.sales>0?o.cost/o.sales:0;
       o.roas=o.cost>0?o.sales/o.cost:0;
+      o.cpc=o.clicks>0?o.cost/o.clicks:0;
       o.lastAcos=o.prevSales>0?o.prevCost/o.prevSales:0;
       o.prevCtr=o.prevImp>0?o.prevClicks/o.prevImp:0;
       o.prevCvr=o.prevClicks>0?o.prevOrders/o.prevClicks:0;
       o.prevCpa=o.prevOrders>0?o.prevCost/o.prevOrders:0;
       o.prevRoas=o.prevCost>0?o.prevSales/o.prevCost:0;
+      o.prevCpc=o.prevClicks>0?o.prevCost/o.prevClicks:0;
       o.costHb=o.prevCost>0?(o.cost-o.prevCost)/o.prevCost:0;
       o.impHb=o.prevImp>0?(o.imp-o.prevImp)/o.prevImp:0;
       o.clicksHb=o.prevClicks>0?(o.clicks-o.prevClicks)/o.prevClicks:0;
@@ -883,16 +1037,15 @@ const app = createApp({
         const r=arr[i];
         if(vis && !vis.has(r.store)) continue; // 数据权限：只统计当前账号可见店铺
         const owner=ow[r.store]||'-';
-        if(dashOwner.value && owner!==dashOwner.value) continue; // 总览负责人筛选
-        if(dashStore.value && r.store!==dashStore.value) continue; // 总览店铺筛选
+        // 注意：总览的 负责人/店铺 筛选不再在这里过滤（避免联动预警中心），只在总览聚合时按需过滤
         const inCur=r.ds>=csS&&r.ds<=ceS;
         const inPrev=!inCur && r.ds>=psS&&r.ds<=peS;
         if(inCur){
           const w = bucket>1 ? ds(weekStartOf(dFromDs(r.ds))) : r.ds;
-          const a=BYDAY[w]=BYDAY[w]||[0,0,0]; a[0]+=r.cost; a[1]+=r.orders; a[2]+=r.sales;
+          const a=BYDAY[w+'|'+owner+'|'+r.store]=BYDAY[w+'|'+owner+'|'+r.store]||[0,0,0]; a[0]+=r.cost; a[1]+=r.orders; a[2]+=r.sales;
         } else if(inPrev){
           const w = bucket>1 ? ds(weekStartOf(dFromDs(r.ds))) : r.ds;
-          const a=BYDAYP[w]=BYDAYP[w]||[0,0]; a[0]+=r.cost; a[1]+=r.orders;
+          const a=BYDAYP[w+'|'+owner+'|'+r.store]=BYDAYP[w+'|'+owner+'|'+r.store]||[0,0]; a[0]+=r.cost; a[1]+=r.orders;
         }
         const spu=String(r.spu!==undefined&&r.spu!==''?r.spu:spuOf(r.sku)); const isKey=isKeySpu(spu, storeSite.value[r.store]||'');
         // SPU
@@ -936,8 +1089,10 @@ const app = createApp({
       computing.value=false;
       finishKpi();
     }
+    // 总览筛选（dashOwner/dashStore）只作用于总览，不影响预警中心
+    function dashOk(x){ return (!dashOwner.value||x.owner===dashOwner.value) && (!dashStore.value||x.store===dashStore.value); }
     function finishKpi(){
-      const wsp=AGG.spu, wsk=AGG.sku, wsc=AGG.camp;
+      const wsp=AGG.spu.filter(dashOk), wsk=AGG.sku.filter(dashOk), wsc=AGG.camp.filter(dashOk);
       kpi.cost=0; kpi.orders=0; kpi.sales=0; kpi.prevCost=0; kpi.prevOrders=0; kpi.prevSales=0; kpi.prevImp=0; kpi.prevClicks=0; kpi.imp=0; kpi.clicks=0;
       kpi.alertS=0; kpi.alertK=0; kpi.alertC=0; kpi.noAds=0; kpi.pending=0;
       for(const x of wsp){ kpi.cost+=x.cost; kpi.orders+=x.orders; kpi.sales+=x.sales; kpi.prevCost+=x.prevCost; kpi.prevOrders+=x.prevOrders; kpi.prevSales+=x.prevSales; kpi.prevImp+=x.prevImp; kpi.prevClicks+=x.prevClicks; kpi.imp+=x.imp; kpi.clicks+=x.clicks;
@@ -949,7 +1104,8 @@ const app = createApp({
       kpi.costHb=kpi.prevCost>0?(kpi.cost-kpi.prevCost)/kpi.prevCost:0;
       kpi.ctr=kpi.imp>0?kpi.clicks/kpi.imp:0; kpi.cvr=kpi.clicks>0?kpi.orders/kpi.clicks:0;
       kpi.cpa=kpi.orders>0?kpi.cost/kpi.orders:0; kpi.roas=kpi.cost>0?kpi.sales/kpi.cost:0;
-      nextTick(drawCharts);
+      kpi.cpc=kpi.clicks>0?kpi.cost/kpi.clicks:0; kpi.prevCpc=kpi.prevClicks>0?kpi.prevCost/kpi.prevClicks:0;
+      nextTick(()=>{ drawCharts(); scheduleDimChart(); });
     }
 
     const alertRows = ref([]);
@@ -968,22 +1124,95 @@ const app = createApp({
       return d;
     });
     function onSort({prop,order}){ sortState.prop=prop; sortState.order=order; }
+    // ===== 当前筛选合计（汇总条，位于表格上方）=====
+    const aggTotals = computed(()=>{
+      const t={n:filtered.value.length,imp:0,clicks:0,cost:0,orders:0,sales:0,prevImp:0,prevClicks:0,prevCost:0,prevOrders:0,prevSales:0};
+      for(const x of filtered.value){ t.imp+=x.imp; t.clicks+=x.clicks; t.cost+=x.cost; t.orders+=x.orders; t.sales+=x.sales;
+        t.prevImp+=x.prevImp; t.prevClicks+=x.prevClicks; t.prevCost+=x.prevCost; t.prevOrders+=x.prevOrders; t.prevSales+=x.prevSales; }
+      t.ctr=t.imp>0?t.clicks/t.imp:0; t.cvr=t.clicks>0?t.orders/t.clicks:0; t.cpc=t.clicks>0?t.cost/t.clicks:0;
+      t.acos=t.sales>0?t.cost/t.sales:0; t.roas=t.cost>0?t.sales/t.cost:0; t.cpa=t.orders>0?t.cost/t.orders:0;
+      t.lastAcos=t.prevSales>0?t.prevCost/t.prevSales:0;
+      return t;
+    });
+    // ===== 维度趋势图表（随筛选联动，双纵轴）=====
+    const CHART_METRICS=[{k:'imp',label:'曝光'},{k:'clicks',label:'点击'},{k:'orders',label:'订单'},{k:'cost',label:'花费$'},{k:'sales',label:'销售额$'},{k:'ctr',label:'CTR%'},{k:'cvr',label:'CVR%'},{k:'cpc',label:'CPC$'},{k:'acos',label:'ACOS%'}];
+    const dimChartSel = reactive(LS.get('erp2_dimchart',null)||{spu:['cost','sales','orders'],sku:['cost','sales','orders'],asin:['cost','sales','orders'],camp:['cost','sales','orders']});
+    function saveDimChartSel(){ LS.set('erp2_dimchart',JSON.parse(JSON.stringify(dimChartSel))); drawDimChart(); }
+    // 行 → 当前维度聚合键（必须与 computeAll 的 newAgg 键一致）
+    function rowDimId(r){
+      const d=alertDim.value;
+      if(d==='spu') return r.store+'|'+String(r.spu!==undefined&&r.spu!==''?r.spu:spuOf(r.sku));
+      if(d==='sku') return r.store+'|'+String(r.sku);
+      if(d==='asin') return r.store+'|'+String(r.asin||'(无ASIN)');
+      return r.store+'|'+String(r.camp||'');
+    }
+    let dimChartTimer=null;
+    function scheduleDimChart(){ clearTimeout(dimChartTimer); dimChartTimer=setTimeout(drawDimChart,180); }
+    function drawDimChart(){
+      try{
+        if(page.value!=='alert' || !curStart.value) return;
+        const el=document.getElementById('dim-chart'); if(!el) return;
+        const ch=mk('dim-chart'); if(!ch) return;
+        const sel=(dimChartSel[alertDim.value]||[]).slice();
+        if(!sel.length){ ch.clear(); return; }
+        const ids=new Set(); for(const x of filtered.value) ids.add(x.id);
+        const csS=ds(curStart.value), ceS=ds(curEnd.value);
+        const labels=[], indexOf={}; let j=0;
+        const raw={imp:[],clicks:[],orders:[],cost:[],sales:[]};
+        let d=new Date(curStart.value);
+        while(d<=curEnd.value){ const k=ds(d); labels.push(k.slice(5)); indexOf[k]=j++; for(const key in raw) raw[key].push(0); d=addDays(d,1); }
+        const arr=rows.value;
+        for(let i=0;i<arr.length;i++){
+          const r=arr[i];
+          if(r.ds<csS||r.ds>ceS) continue;
+          const jj=indexOf[r.ds]; if(jj===undefined) continue;
+          if(!ids.has(rowDimId(r))) continue;
+          raw.imp[jj]+=r.imp; raw.clicks[jj]+=r.clicks; raw.orders[jj]+=r.orders; raw.cost[jj]+=r.cost; raw.sales[jj]+=r.sales;
+        }
+        const vals={};
+        for(const m of sel){
+          if(m==='imp') vals[m]=raw.imp;
+          else if(m==='clicks') vals[m]=raw.clicks;
+          else if(m==='orders') vals[m]=raw.orders;
+          else if(m==='cost') vals[m]=raw.cost.map(v=>+v.toFixed(2));
+          else if(m==='sales') vals[m]=raw.sales.map(v=>+v.toFixed(2));
+          else if(m==='ctr') vals[m]=raw.imp.map((v,i)=>v>0?+(raw.clicks[i]/v*100).toFixed(2):0);
+          else if(m==='cvr') vals[m]=raw.clicks.map((v,i)=>v>0?+(raw.orders[i]/v*100).toFixed(2):0);
+          else if(m==='cpc') vals[m]=raw.clicks.map((v,i)=>v>0?+(raw.cost[i]/v).toFixed(2):0);
+          else if(m==='acos') vals[m]=raw.sales.map((v,i)=>v>0?+(raw.cost[i]/v*100).toFixed(2):0);
+        }
+        // 双纵轴分配：百分比类固定右轴；其余按数量级对数均值拆分，大数值左轴、小数值右轴
+        const pctM={ctr:1,cvr:1,acos:1};
+        const others=sel.filter(m=>!pctM[m]);
+        const left={};
+        if(others.length===1) left[others[0]]=true;
+        else if(others.length>1){
+          const logs=others.map(m=>{ let mx=0; const v=vals[m]; for(let i=0;i<v.length;i++) if(v[i]>mx) mx=v[i]; return Math.log10(mx>0?mx:1); });
+          const mean=logs.reduce((a,b)=>a+b,0)/logs.length;
+          others.forEach((m,i)=>{ left[m]=logs[i]>=mean; });
+        }
+        const nameOf=k=>(CHART_METRICS.find(x=>x.k===k)||{label:k}).label;
+        const series=sel.map(m=>({ name:nameOf(m), type:'line', smooth:true, showSymbol:false,
+          yAxisIndex:(pctM[m]||!left[m])?1:0, data:vals[m] }));
+        ch.setOption({ tooltip:{trigger:'axis'}, legend:{top:0,type:'scroll'},
+          grid:{left:56,right:56,top:32,bottom:26},
+          xAxis:{type:'category',data:labels,boundaryGap:false},
+          yAxis:[{type:'value',scale:true},{type:'value',scale:true}], series }, true);
+      }catch(e){ console.warn('dim chart err', e); }
+    }
     // ===== 列显示设置 / 列宽持久化 =====
-    const DEFAULT_HIDE=['impHb','clicksHb','ordersHb','salesHb'];
+    const DEFAULT_HIDE=[];
     const colHide = reactive(LS.get('erp2_colhide',null)||{spu:[...DEFAULT_HIDE],sku:[...DEFAULT_HIDE],asin:[...DEFAULT_HIDE],camp:[...DEFAULT_HIDE]});
     const colW = reactive(LS.get('erp2_colw',{}));
+    // 列顺序固定：曝光 点击 CTR CPC 订单 花费 CVR 销售额 ACOS ROAS CPA；对比区同序
     const colDefs = computed(()=>{
       const base=[
-        {key:'imp',label:'曝光'},{key:'clicks',label:'点击'},{key:'ctr',label:'CTR'},
-        {key:'cost',label:'花费$'},{key:'orders',label:'订单'},{key:'sales',label:'销售额$'},
-        {key:'cvr',label:'CVR'},{key:'cpa',label:'CPA$'},{key:'acos',label:'ACOS'},{key:'roas',label:'ROAS'},
-        {key:'prevImp',label:'对比曝光'},{key:'impHb',label:'曝光对比%'},
-        {key:'prevClicks',label:'对比点击'},{key:'clicksHb',label:'点击对比%'},
-        {key:'prevCtr',label:'对比CTR'},{key:'prevCvr',label:'对比CVR'},
-        {key:'prevOrders',label:'对比订单'},{key:'ordersHb',label:'订单对比%'},
-        {key:'prevSales',label:'对比销售额$'},{key:'salesHb',label:'销售额对比%'},
-        {key:'prevCost',label:'对比花费$'},{key:'costHb',label:'花费对比%'},
-        {key:'lastAcos',label:'对比ACOS'},{key:'prevCpa',label:'对比CPA$'},{key:'prevRoas',label:'对比ROAS'}
+        {key:'imp',label:'曝光'},{key:'clicks',label:'点击'},{key:'ctr',label:'CTR'},{key:'cpc',label:'CPC$'},
+        {key:'orders',label:'订单'},{key:'cost',label:'花费$'},{key:'cvr',label:'CVR'},{key:'sales',label:'销售额$'},
+        {key:'acos',label:'ACOS'},{key:'roas',label:'ROAS'},{key:'cpa',label:'CPA$'},
+        {key:'prevImp',label:'对比曝光'},{key:'prevClicks',label:'对比点击'},{key:'prevCtr',label:'对比CTR'},{key:'prevCpc',label:'对比CPC$'},
+        {key:'prevOrders',label:'对比订单'},{key:'prevCost',label:'对比花费$'},{key:'prevCvr',label:'对比CVR'},{key:'prevSales',label:'对比销售额$'},
+        {key:'lastAcos',label:'对比ACOS'},{key:'prevRoas',label:'对比ROAS'},{key:'prevCpa',label:'对比CPA$'}
       ];
       if(alertDim.value==='asin') base.unshift({key:'skuText',label:'SKU'},{key:'spuText',label:'SPU'});
       return base;
@@ -995,7 +1224,7 @@ const app = createApp({
     const optOf=list=>(list||[]).map(v=>({value:v,label:String(v)}));
     const pg = reactive({page:1, size:100});
     const pagedRows = computed(()=>{ const f=filtered.value; return f.slice((pg.page-1)*pg.size, pg.page*pg.size); });
-    watch(filtered, ()=>{ pg.page=1; });
+    watch(filtered, ()=>{ pg.page=1; scheduleDimChart(); });
     function resetFilter(){ fOwner.value=fStore.value=fWarn.value=qText.value=fSpu.value=fSku.value=fAsin.value=''; fOnlyAlert.value=true; }
 
     function exportExcel(){
@@ -1004,25 +1233,24 @@ const app = createApp({
       const dimName = {spu:'SPU',sku:'SKU',asin:'ASIN',camp:'广告活动'}[alertDim.value];
       const head = ['店铺', dimName];
       if(alertDim.value==='asin') head.push('SPU','SKU');
-      head.push('负责人','重点品','预警类型','曝光','点击','点击率','订单','转化率','花费$','销售额$','ACOS%','ROAS','CPA$',
-        '对比曝光','对比点击','对比CTR','对比CVR','对比订单','对比销售额$','对比花费$','对比ACOS','对比CPA$','对比ROAS',
-        '曝光对比%','点击对比%','订单对比%','销售额对比%','花费对比%',
+      head.push('产品名称','负责人','重点品','预警类型','曝光','点击','CTR','CPC$','订单','花费$','CVR','销售额$','ACOS%','ROAS','CPA$',
+        '对比曝光','对比点击','对比CTR','对比CPC$','对比订单','对比花费$','对比CVR','对比销售额$','对比ACOS%','对比ROAS','对比CPA$',
         '处理状态','处理动作','备注');
       const aoa=[head];
       for(const x of list){
         const act = actOf(x);
         const row=[x.store, x.dimName];
         if(alertDim.value==='asin') row.push(x.spuText||'', x.skuText||'');
-        row.push(x.owner||'', (alertDim.value==='camp'?x.hasKey:x.key)?'是':'', x.warn,
-          x.imp, x.clicks, (x.ctr*100).toFixed(1)+'%', x.orders,
-          (x.cvr*100).toFixed(1)+'%', +x.cost.toFixed(2), +x.sales.toFixed(2),
+        row.push((alertDim.value==='sku'?prodName(x.store,x.dimName):prodName(x.store,(x.skuText||'').split(',')[0]))||'',
+          x.owner||'', (alertDim.value==='camp'?x.hasKey:x.key)?'是':'', x.warn,
+          x.imp, x.clicks, (x.ctr*100).toFixed(1)+'%', x.cpc?+x.cpc.toFixed(2):'-', x.orders,
+          +x.cost.toFixed(2), (x.cvr*100).toFixed(1)+'%', +x.sales.toFixed(2),
           x.sales>0? (x.acos*100).toFixed(1)+'%':'-', x.roas?+x.roas.toFixed(2):'-',
           x.cpa?+x.cpa.toFixed(2):'-',
-          x.prevImp, x.prevClicks, (x.prevCtr*100).toFixed(1)+'%', (x.prevCvr*100).toFixed(1)+'%',
-          x.prevOrders, +x.prevSales.toFixed(2), +x.prevCost.toFixed(2),
+          x.prevImp, x.prevClicks, (x.prevCtr*100).toFixed(1)+'%', x.prevCpc?+x.prevCpc.toFixed(2):'-',
+          x.prevOrders, +x.prevCost.toFixed(2), (x.prevCvr*100).toFixed(1)+'%', +x.prevSales.toFixed(2),
           x.prevSales>0? (x.lastAcos*100).toFixed(1)+'%':'-',
-          x.prevCpa?+x.prevCpa.toFixed(2):'-', x.prevRoas?+x.prevRoas.toFixed(2):'-',
-          (x.impHb*100).toFixed(1)+'%', (x.clicksHb*100).toFixed(1)+'%', (x.ordersHb*100).toFixed(1)+'%', (x.salesHb*100).toFixed(1)+'%', (x.costHb*100).toFixed(1)+'%',
+          x.prevRoas?+x.prevRoas.toFixed(2):'-', x.prevCpa?+x.prevCpa.toFixed(2):'-',
           act?'已处理':'未处理', act?act.action:'', act?(act.note||''):'');
         aoa.push(row);
       }
@@ -1036,7 +1264,7 @@ const app = createApp({
     }
 
     // ===== KPI & 图表 =====
-    const kpi = reactive({cost:0,orders:0,sales:0,acos:0,imp:0,clicks:0,prevCost:0,prevOrders:0,prevSales:0,prevAcos:0,prevImp:0,prevClicks:0,costHb:0,ctr:0,cvr:0,cpa:0,roas:0,alertS:0,alertK:0,alertC:0,noAds:0,pending:0});
+    const kpi = reactive({cost:0,orders:0,sales:0,acos:0,imp:0,clicks:0,prevCost:0,prevOrders:0,prevSales:0,prevAcos:0,prevImp:0,prevClicks:0,costHb:0,ctr:0,cvr:0,cpa:0,roas:0,cpc:0,prevCpc:0,alertS:0,alertK:0,alertC:0,noAds:0,pending:0});
     const actVisible=ref(false), actRow=ref(null), actForm=reactive({action:'',note:''});
     function actOf(row){ const a=actions.value[row.id]; return typeof a==='string'?{action:a}:a; }
     function openAct(row){ const cur=actOf(row); actRow.value=row; actForm.action=(cur&&cur.action)||''; actForm.note=(cur&&cur.note)||''; actVisible.value=true; }
@@ -1158,7 +1386,7 @@ const app = createApp({
       ElementPlus.ElMessage.success('已批量处理 '+list.length+' 行');
     }
     async function refreshAll(){ await computeAll(); }
-    watch(alertDim, ()=>{ fSpu.value=fSku.value=fAsin.value=''; alertRows.value = AGG[alertDim.value]||[]; });
+    watch(alertDim, ()=>{ fSpu.value=fSku.value=fAsin.value=qText.value=''; alertRows.value = AGG[alertDim.value]||[]; scheduleDimChart(); });
     watch(cmpMode, ()=>{ localStorage.setItem('erp2_cmp',cmpMode.value); refreshAll(); });
     // 换账号登录时按新账号的权限重算（首次启动由 onMounted 负责，这里跳过空数据）
     watch(session, ()=>{ if(session.value && rows.value.length) refreshAll(); });
@@ -1173,6 +1401,19 @@ const app = createApp({
       CH[id]=echarts.init(el);
       return CH[id];
     }
+    // 总览趋势：按 bucket|负责人|店铺 存，绘制时按总览筛选求和（总览筛选不影响预警中心）
+    function sumBucket(store2, w, withSales){
+      let c=0,o=0,s=0;
+      for(const k in store2){
+        if(k.length<=w.length || k.slice(0,w.length)!==w || k.charAt(w.length)!=='|') continue;
+        const rest=k.slice(w.length+1), pi=rest.indexOf('|');
+        const own=rest.slice(0,pi), st=rest.slice(pi+1);
+        if(dashOwner.value && own!==dashOwner.value) continue;
+        if(dashStore.value && st!==dashStore.value) continue;
+        const a=store2[k]; c+=a[0]; o+=a[1]; if(withSales) s+=a[2];
+      }
+      return [c,o,s];
+    }
     function drawCharts(){
       try{
         if(page.value!=='dash' || !curStart.value) return;
@@ -1183,10 +1424,10 @@ const app = createApp({
         while(d<=curEnd.value){
           const key = bucket>1 ? ds(weekStartOf(d)) : ds(d);
           if(!labels.length || labels[labels.length-1]!==key){
-            const a=byDay[key]||[0,0,0];
+            const a=sumBucket(byDay,key,true);
             const pd2 = cmpMode.value==='tb' ? new Date(new Date(d).setFullYear(d.getFullYear()-1)) : addDays(d,-days.value);
             const pKey = bucket>1 ? ds(weekStartOf(pd2)) : ds(pd2);
-            const ap=byDayP[pKey]||[0,0];
+            const ap=sumBucket(byDayP,pKey,false);
             labels.push(iso(d).slice(5)+(bucket>1?'起':''));
             costS.push(+a[0].toFixed(2)); ordS.push(a[1]); acosS.push(a[2]>0?+(a[0]/a[2]*100).toFixed(1):0);
             prevCostS.push(+ap[0].toFixed(2));
@@ -1197,12 +1438,12 @@ const app = createApp({
         if(chTrend) chTrend.setOption({ tooltip:{trigger:'axis'}, legend:{data:['本区间花费$','对比区间花费$','订单','ACOS%']},
           xAxis:{type:'category',data:labels}, yAxis:[{type:'value'},{type:'value',axisLabel:{formatter:'{value}%'}}],
           series:[{name:'本区间花费$',type:'bar',data:costS,itemStyle:{color:'#2563eb'}},{name:'对比区间花费$',type:'bar',data:prevCostS,itemStyle:{color:'#93c5fd'}},{name:'订单',type:'line',data:ordS,itemStyle:{color:'#16a34a'}},{name:'ACOS%',type:'line',yAxisIndex:1,data:acosS,itemStyle:{color:'#dc2626'}}]});
-        const ow={}; for(const x of AGG.spu){ const o=x.owner; ow[o]=ow[o]||{cost:0,al:0}; ow[o].cost+=x.cost; if(x.warn!=='正常')ow[o].al++; }
+        const ow={}; for(const x of AGG.spu){ if(!dashOk(x)) continue; const o=x.owner; ow[o]=ow[o]||{cost:0,al:0}; ow[o].cost+=x.cost; if(x.warn!=='正常')ow[o].al++; }
         const chOwner=mk('ch-owner');
         if(chOwner) chOwner.setOption({ tooltip:{trigger:'axis'}, legend:{data:['本区间花费$','异常SPU数']},
           xAxis:{type:'category',data:Object.keys(ow)}, yAxis:[{type:'value'},{type:'value'}],
           series:[{name:'本区间花费$',type:'bar',data:Object.values(ow).map(x=>+x.cost.toFixed(2)),itemStyle:{color:'#2563eb'}},{name:'异常SPU数',type:'bar',yAxisIndex:1,data:Object.values(ow).map(x=>x.al),itemStyle:{color:'#dc2626'}}]});
-        const dist={}; for(const x of AGG.spu) if(x.warn!=='正常') dist[x.warn]=(dist[x.warn]||0)+1;
+        const dist={}; for(const x of AGG.spu){ if(!dashOk(x)) continue; if(x.warn!=='正常') dist[x.warn]=(dist[x.warn]||0)+1; }
         const chPie=mk('ch-pie');
         if(chPie) chPie.setOption({ tooltip:{}, legend:{bottom:0,type:'scroll'},
           series:[{type:'pie',radius:['35%','62%'],data:Object.entries(dist).map(([n,v])=>({name:n,value:v})),label:{formatter:'{b}: {c}'}}]});
@@ -1210,12 +1451,12 @@ const app = createApp({
     }
 
     const storeRank = computed(()=>{
-      const m={}; for(const x of AGG.spu){ const s=x.store; m[s]=m[s]||{store:s,owner:x.owner,imp:0,clicks:0,cost:0,orders:0,sales:0,prevCost:0,alerts:0,noAds:0}; m[s].imp+=x.imp; m[s].clicks+=x.clicks; m[s].cost+=x.cost; m[s].orders+=x.orders; m[s].sales+=x.sales; m[s].prevCost+=x.prevCost; if(x.warn!=='正常')m[s].alerts++; if(x.warn==='重点品未投放')m[s].noAds++; }
+      const m={}; for(const x of AGG.spu){ if(!dashOk(x)) continue; const s=x.store; m[s]=m[s]||{store:s,owner:x.owner,imp:0,clicks:0,cost:0,orders:0,sales:0,prevCost:0,alerts:0,noAds:0}; m[s].imp+=x.imp; m[s].clicks+=x.clicks; m[s].cost+=x.cost; m[s].orders+=x.orders; m[s].sales+=x.sales; m[s].prevCost+=x.prevCost; if(x.warn!=='正常')m[s].alerts++; if(x.warn==='重点品未投放')m[s].noAds++; }
       return Object.values(m).map(x=>({...x,ctr:x.imp>0?x.clicks/x.imp:0,cvr:x.clicks>0?x.orders/x.clicks:0,cpa:x.orders>0?x.cost/x.orders:0,
         acos:x.sales>0?x.cost/x.sales:0,roas:x.cost>0?x.sales/x.cost:0,costHb:x.prevCost>0?(x.cost-x.prevCost)/x.prevCost:0})).sort((a,b)=>b.cost-a.cost);
     });
     const ownerAgg = computed(()=>{
-      const m={}; for(const x of AGG.spu){ const o=x.owner; let a=m[o]=m[o]||{owner:o,stores:new Set(),imp:0,clicks:0,cost:0,orders:0,sales:0,prevCost:0,prevSales:0,al:0,noAds:0};
+      const m={}; for(const x of AGG.spu){ if(!dashOk(x)) continue; const o=x.owner; let a=m[o]=m[o]||{owner:o,stores:new Set(),imp:0,clicks:0,cost:0,orders:0,sales:0,prevCost:0,prevSales:0,al:0,noAds:0};
         a.stores.add(x.store); a.imp+=x.imp; a.clicks+=x.clicks; a.cost+=x.cost; a.orders+=x.orders; a.sales+=x.sales; a.prevCost+=x.prevCost; a.prevSales+=x.prevSales; if(x.warn!=='正常')a.al++; if(x.warn==='重点品未投放')a.noAds++; }
       return Object.values(m).map(a=>({...a,storeN:a.stores.size,storesText:[...a.stores].join('、'),
         ctr:a.imp>0?a.clicks/a.imp:0,cvr:a.clicks>0?a.orders/a.clicks:0,cpa:a.orders>0?a.cost/a.orders:0,
@@ -1326,7 +1567,7 @@ const app = createApp({
     function delSpuRow(row){ spuRows.value=spuRows.value.filter(x=>x!==row); saveSpuRows(false); }
     function clearSpuRows(){ spuRows.value=[]; saveSpuRows(false); ElementPlus.ElMessage.info('已清空重点SPU'); }
     function exportSpuTemplate(){ downloadSheet('重点SPU导入模板.xlsx','重点SPU',[['站点','公司SPU','备注'],['美国站','1949734','示例：美国站主推款'],['','1533656','示例：留空=全站点都是重点品']]); }
-    function exportSpuRows(){ downloadSheet('重点SPU维护导出.xlsx','重点SPU',[['站点','公司SPU','备注','状态'],...spuRows.value.map(x=>[x.site||'',x.spu,x.note||'',x.status||''])]); }
+    function exportSpuRows(){ downloadSheet('重点品维护导出.xlsx','重点品',[['站点','公司SPU','备注','状态'],...spuRows.value.map(x=>[x.site||'',x.spu,x.note||'',x.status||''])]); }
     function saveStoreRows(msg=true){
       storeRows.value=dedupeBy(storeRows.value.map(x=>({store:String(x.store||'').trim(),site:String(x.site||''),owner:String(x.owner||'').trim(),status:x.status||'已保存'})),x=>x.store).filter(x=>x.store);
       const ow={}, st={}; for(const x of storeRows.value){ ow[x.store]=x.owner||'-'; st[x.store]=x.site||''; }
@@ -1370,6 +1611,22 @@ const app = createApp({
     function delSkuMapRow(row){ skuMapRows.value=skuMapRows.value.filter(x=>x!==row); saveSkuMapRows(false); }
     function clearSkuMapRows(){ skuMapRows.value=[]; saveSkuMapRows(false); ElementPlus.ElMessage.info('已清空SKU映射'); }
     function exportSkuMapTemplate(){ downloadSheet('SKU映射导入模板.xlsx','SKU映射',[['店铺名称','站点','平台SKU','公司SKU','公司SPU'],['LCFJ-us','美国站','AMZ-AB-123','AB-123','1949734']]); }
+    // ===== 产品资料 =====
+    function saveProdRows(msg=true){
+      prodRows.value=dedupeBy(prodRows.value.map(x=>({site:String(x.site||'').trim(),spu:String(x.spu||'').trim(),sku:String(x.sku||'').trim(),name:String(x.name||'').trim(),status:x.status||'已保存'})),x=>(x.site?x.site+'|':'')+x.sku).filter(x=>x.sku);
+      LS.set('erp2_products',prodRows.value); schedulePublish(false);
+      if(msg) ElementPlus.ElMessage.success('产品资料已保存并生效');
+    }
+    function importProdRows(list,mode){
+      const incoming=list.map(x=>({site:String(x.site||'').trim(),spu:String(x.spu||'').trim(),sku:String(x.sku||'').trim(),name:String(x.name||'').trim(),status:'导入成功'})).filter(x=>x.sku);
+      if(mode==='replace') prodRows.value=incoming; else prodRows.value=prodRows.value.concat(incoming);
+      saveProdRows(false); ElementPlus.ElMessage.success('产品资料导入完成：当前 '+prodRows.value.length+' 条');
+    }
+    function importProdText(){ const a=parseLines(prodImportText.value,3).map(x=>({site:x[0]||'',spu:x[1]||'',sku:x[2]||'',name:x[3]||''})).filter(x=>x.sku); if(!a.length) return ElementPlus.ElMessage.warning('每行格式：站点,公司SPU,公司SKU,产品名称（站点可留空）'); importProdRows(a,prodImportMode.value); prodImportText.value=''; }
+    function delProdRow(row){ prodRows.value=prodRows.value.filter(x=>x!==row); saveProdRows(false); }
+    function clearProdRows(){ prodRows.value=[]; saveProdRows(false); ElementPlus.ElMessage.info('已清空产品资料'); }
+    function exportProdTemplate(){ downloadSheet('产品资料导入模板.xlsx','产品资料',[['站点','公司SPU','公司SKU','产品名称'],['美国站','1949734','1533656.01','不锈钢抽屉滑轨']]); }
+    function exportProdRows(){ downloadSheet('产品资料导出.xlsx','产品资料',[['站点','公司SPU','公司SKU','产品名称','状态'],...prodRows.value.map(x=>[x.site||'',x.spu||'',x.sku||'',x.name||'',x.status||''])]); }
     function exportSkuMapRows(){ downloadSheet('SKU映射导出.xlsx','SKU映射',[['店铺名称','站点','平台SKU','公司SKU','公司SPU','状态'],...skuMapRows.value.map(x=>[x.store||'',x.site||'',x.platformSku,x.sku||'',x.spu||'',x.status||''])]); }
     async function onMaintFile(e,type){
       const f=e.target.files[0]; if(!f) return; maintImporting.value=true;
@@ -1378,6 +1635,7 @@ const app = createApp({
         if(type==='spu') importSpuRows(arr.map(o=>({site:gv(o,'站点','国家','Site'),spu:gv(o,'公司SPU','SPU','spu'),note:gv(o,'备注','说明','note')})),spuImportMode.value);
         if(type==='store') importStoreRows(arr.map(o=>({store:gv(o,'店铺名称','店铺','Store'),site:gv(o,'站点','国家','Site'),owner:gv(o,'负责人','销售员','运营','Owner')})),storeImportMode.value);
         if(type==='sku') importSkuMapRows(arr.map(o=>({store:gv(o,'店铺名称','店铺','Store'),site:gv(o,'站点','国家','Site'),platformSku:gv(o,'平台SKU','线上SKU','SellerSKU'),sku:gv(o,'公司SKU','SKU','sku'),spu:gv(o,'公司SPU','SPU','spu')})),skuMapImportMode.value);
+        if(type==='prod') importProdRows(arr.map(o=>({site:gv(o,'站点','国家','Site'),spu:gv(o,'公司SPU','SPU','spu'),sku:gv(o,'公司SKU','SKU','sku'),name:gv(o,'产品名称','品名','名称','ProductName','产品')})),prodImportMode.value);
       }catch(err){ ElementPlus.ElMessage.error('文件解析失败：'+err.message); }
       maintImporting.value=false; e.target.value='';
     }
@@ -1451,7 +1709,7 @@ const app = createApp({
         const man=(await ghGetManifest())||{};
         const now=Date.now();
         await ghPut('users.json', JSON.stringify({ v:now, users:users.value }), 'sync users');
-        await ghPut('config.json', JSON.stringify({ v:now, P:Object.assign({},P), keySPUs:[...keySPUs.value], spuRows:spuRows.value, storeOwner:Object.assign({},storeOwner.value), storeSite:Object.assign({},storeSite.value), storeRows:storeRows.value, skuMapRows:skuMapRows.value }), 'sync config');
+        await ghPut('config.json', JSON.stringify({ v:now, P:Object.assign({},P), keySPUs:[...keySPUs.value], spuRows:spuRows.value, storeOwner:Object.assign({},storeOwner.value), storeSite:Object.assign({},storeSite.value), storeRows:storeRows.value, skuMapRows:skuMapRows.value, prodRows:prodRows.value }), 'sync config');
         await ghPut('actions.json', JSON.stringify({ v:now, actions:actions.value }), 'sync actions');
         man.usersV=now; man.configV=now; man.actionsV=now; man.chunks=man.chunks||0; man.dataV=man.dataV||0; man.t=now;
         await ghPut('manifest.json', JSON.stringify(man), 'sync manifest');
@@ -1503,8 +1761,9 @@ const app = createApp({
           spuRows.value=Array.isArray(o.spuRows)?o.spuRows:(o.keySPUs||[]).map(v=>({spu:String(v),note:''}));
           storeOwner.value=o.storeOwner||{}; storeSite.value=o.storeSite||{}; storeRows.value=Array.isArray(o.storeRows)?o.storeRows:Object.entries(storeOwner.value).map(([store,owner])=>({store,site:storeSite.value[store]||'',owner}));
           skuMapRows.value=Array.isArray(o.skuMapRows)?o.skuMapRows:[];
+          prodRows.value=Array.isArray(o.prodRows)?o.prodRows.filter(x=>x&&x.sku):prodRows.value;
           keySpuText.value=[...keySPUs.value].join('\n'); ownerText.value=Object.entries(storeOwner.value).map(([k,v])=>k+','+v).join('\n');
-          LS.set('erp2_params',P); LS.set('erp2_keyspus',[...keySPUs.value]); LS.set('erp2_spu_rows',spuRows.value); LS.set('erp2_owner',storeOwner.value); LS.set('erp2_store_site',storeSite.value); LS.set('erp2_store_rows',storeRows.value); LS.set('erp2_sku_map',skuMapRows.value); LS.set('repo_cfg_v', man.configV);
+          LS.set('erp2_params',P); LS.set('erp2_keyspus',[...keySPUs.value]); LS.set('erp2_spu_rows',spuRows.value); LS.set('erp2_owner',storeOwner.value); LS.set('erp2_store_site',storeSite.value); LS.set('erp2_store_rows',storeRows.value); LS.set('erp2_sku_map',skuMapRows.value); LS.set('erp2_products',prodRows.value); LS.set('repo_cfg_v', man.configV);
         }
         if(man.actionsV && man.actionsV>laV){
           const r=await fetch('actions.json?ts='+Date.now(),{ cache:'no-cache' }); const o=await r.json();
@@ -1549,7 +1808,7 @@ const app = createApp({
       const CH=850000, n=Math.max(1, Math.ceil(gz.length/CH)); man.chunks=n;
       dl('users.json', JSON.stringify({ v:now, users:users.value }));
       await new Promise(r=>setTimeout(r,350));
-      dl('config.json', JSON.stringify({ v:now, P:Object.assign({},P), keySPUs:[...keySPUs.value], spuRows:spuRows.value, storeOwner:Object.assign({},storeOwner.value), storeSite:Object.assign({},storeSite.value), storeRows:storeRows.value, skuMapRows:skuMapRows.value }));
+      dl('config.json', JSON.stringify({ v:now, P:Object.assign({},P), keySPUs:[...keySPUs.value], spuRows:spuRows.value, storeOwner:Object.assign({},storeOwner.value), storeSite:Object.assign({},storeSite.value), storeRows:storeRows.value, skuMapRows:skuMapRows.value, prodRows:prodRows.value }));
       await new Promise(r=>setTimeout(r,350));
       dl('actions.json', JSON.stringify({ v:now, actions:actions.value }));
       for(let i=0;i<n;i++){ await new Promise(r=>setTimeout(r,350)); dl('data_'+i+'.json', gz.slice(i*CH,(i+1)*CH)); }
@@ -1623,7 +1882,7 @@ const app = createApp({
       await repoPull();
       refreshAll();
     });
-    watch(page,(p)=>{ if(p==='dash') nextTick(drawCharts); });
+    watch(page,(p)=>{ if(p==='dash') nextTick(drawCharts); if(p==='alert') nextTick(drawDimChart); });
 
     return { session,loginForm,loginLoading,loginHint,doLogin,logout,users,page,menus,openGroups,rows,P,keySpuText,ownerText,keySPUs,storeOwner,saveParams,
       range,days,curStart,curEnd,prevStart,prevEnd,cmpMode,autoRange,fmtD,ds,refreshAll,kpi,storeRank,ownerAgg,alertDim,alertRows,filtered,
@@ -1635,6 +1894,8 @@ const app = createApp({
       onFile,importPaste,pasteText,importing,clearData,checkDate,checkRes,newUser,addUser,delUser,resetPass,importMode,delRange,delRowsRange,pg,pagedRows,computing,
       me,allOwners,scopeHint,setScope,toggleViewOwner,pub,pubStatus,accountCloudOk,savePubCfg,publishAll,manualPublish,cloudSyncMsg,
       spuRows,storeRows,skuMapRows,storeSite,spuImportText,storeImportText,skuMapImportText,spuImportMode,storeImportMode,skuMapImportMode,maintImporting,
+      prodRows,prodImportText,prodImportMode,prodName,saveProdRows,importProdRows,importProdText,delProdRow,clearProdRows,exportProdTemplate,exportProdRows,
+      aggTotals,CHART_METRICS,dimChartSel,saveDimChartSel,
       saveSpuRows,importSpuRows,importSpuText,delSpuRow,clearSpuRows,exportSpuTemplate,exportSpuRows,
       saveStoreRows,importStoreRows,importStoreText,delStoreRow,clearStoreRows,exportStoreTemplate,exportStoreRows,
       saveSkuMapRows,importSkuMapRows,importSkuMapText,delSkuMapRow,clearSkuMapRows,exportSkuMapTemplate,exportSkuMapRows,onMaintFile };
