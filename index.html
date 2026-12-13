@@ -118,6 +118,7 @@
     .alert-main .el-scrollbar__bar.is-horizontal .el-scrollbar__thumb,
     .el-dialog .el-scrollbar__bar.is-horizontal .el-scrollbar__thumb { background:#8fb3f7; border-radius:8px; }
   }
+  .sum-row td { font-weight:700; background:#f5f7fa !important; }
 </style>
 </head>
 <body>
@@ -143,7 +144,7 @@
   <!-- 主布局 -->
   <div v-else class="layout">
     <div class="sidebar">
-      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.10</span></div>
+      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.11</span></div>
       <div class="menu">
         <div v-for="g in menus" :key="g.key" class="menu-group" :class="{open: openGroups[g.key] !== false}">
           <div class="menu-group-title" @click="openGroups[g.key] = openGroups[g.key] === false"><span class="dot"></span>{{g.name}}<span class="arrow">▶</span></div>
@@ -311,6 +312,12 @@
           <el-button type="primary" style="margin-top:14px" @click="saveParams">保存参数</el-button>
         </div>
         <div class="card" style="max-width:820px">
+          <h3>安全等级判定（库存查询「安全等级」预警用）</h3>
+          <div style="margin:8px 0;display:flex;align-items:center;gap:10px"><label style="width:130px;flex:none;font-size:13px;color:#606266">安全等级白名单</label><el-input v-model="P.safeLevels" placeholder="逗号分隔；留空的等级按「空」算，如：空,A-安全" style="flex:1"></el-input></div>
+          <div style="margin:8px 0;display:flex;align-items:center;gap:10px"><label style="width:130px;flex:none;font-size:13px;color:#606266">危险关键词</label><el-input v-model="P.dangerKeys" placeholder="等级含任一关键词即判不安全，如：侵权,违规" style="flex:1"></el-input></div>
+          <div class="hint" style="margin-top:6px;line-height:1.8">判定规则：安全级别在白名单内 = 安全；含危险关键词 = 不安全；两者都不沾 = 不安全。库存查询里本期/上期安全等级有变化、或本期不安全会标红预警；历史导入的库存数据按最新参数即时重算，无需重新导入。</div>
+        </div>
+        <div class="card" style="max-width:820px">
           <h3>发布配置（让其他电脑/浏览器也能登录和看数据）</h3>
           <div style="margin:6px 0"><el-input v-model="pub.token" placeholder="GitHub Token（只保存在当前浏览器，不会发给员工）" clearable show-password></el-input></div>
           <div style="margin:6px 0;display:flex;gap:8px">
@@ -335,8 +342,8 @@
 
       <!-- ========== 参数查看（运营只读） ========== -->
       <template v-if="page==='params-view'">
-        <div class="page-title">参数查看</div>
-        <div class="page-desc">以下为管理员设置的预警判定参数（只读），帮助理解预警中心的判定逻辑；如需调整请联系管理员</div>
+        <div class="page-title">参数维护</div>
+        <div class="page-desc">以下为管理员设置的预警与安全等级判定参数（只读），帮助理解预警中心和库存查询的判定逻辑；如需调整请联系管理员</div>
         <div class="card" style="max-width:820px">
           <h3>预警参数（左/右两列 = 重点品 / 非重点品）</h3>
           <div class="prow"><label>ACOS上限</label><span class="pval">{{P.acosK}}</span><span class="pval">{{P.acosN}}</span></div>
@@ -348,6 +355,12 @@
           <div class="prow"><label>转化率CVR目标</label><span class="pval">{{P.cvrK}}</span><span class="pval">{{P.cvrN}}</span></div>
           <div class="prow"><label>CPA倍数（×客单价）</label><span class="pval">{{P.cpaMulK}}</span><span class="pval">{{P.cpaMulN}}</span></div>
           <div class="hint" style="margin-top:10px;line-height:1.8">优先级：重点品未投放 → 长期无花费 → 无曝光 → 有曝光无点击 → 高花费无转化 → 有点击无转化 → <b>转化率偏低</b> → ACOS飙升 → ACOS偏高 → CPA偏高。<br>转化率偏低时，系统建议先优化listing（图片、标题、价格、评论），再调整广告。</div>
+        </div>
+        <div class="card" style="max-width:820px">
+          <h3>安全等级判定（只读）</h3>
+          <div class="prow"><label>安全等级白名单</label><span class="pval" style="grid-column:span 2;text-align:left">{{P.safeLevels||'-'}}</span></div>
+          <div class="prow"><label>危险关键词</label><span class="pval" style="grid-column:span 2;text-align:left">{{P.dangerKeys||'-'}}</span></div>
+          <div class="hint" style="margin-top:6px;line-height:1.8">判定规则：安全级别在白名单内 = 安全；含危险关键词 = 不安全；两者都不沾 = 不安全。库存查询里本期/上期安全等级有变化、或本期不安全会标红预警。</div>
         </div>
       </template>
 
@@ -822,7 +835,7 @@
         <div class="page-title">超尺寸SKU</div>
         <div class="page-desc">超大件产品单独维护尺寸与预估尾程费用（USD），供物流重新测算利润率；按公司模板列导入</div>
         <div class="card">
-          <div class="toolbar">
+          <div class="toolbar" v-if="isAdmin">
             <el-button type="primary" plain @click="exportInvOsTemplate">下载导入模板</el-button>
             <el-button type="primary" plain @click="$refs.osFile.click()">上传Excel</el-button>
             <input ref="osFile" type="file" accept=".xlsx,.csv,.txt" style="display:none" @change="onMaintFile($event,'oversize')">
@@ -835,24 +848,24 @@
             <el-button type="danger" plain @click="clearInvOsRows">清空</el-button>
             <span style="margin-left:auto;color:#909399;font-size:13px">当前 {{invOsRows.length}} 条</span>
           </div>
-          <el-input v-model="invOsText" type="textarea" :rows="3" placeholder="也可直接粘贴：每行 SKU,产品名称,预估尾程费用USD"></el-input>
-          <el-button size="small" style="margin-top:8px" @click="importInvOsText" :loading="maintImporting">解析粘贴内容</el-button>
+          <el-input v-if="isAdmin" v-model="invOsText" type="textarea" :rows="3" placeholder="也可直接粘贴：每行 SKU,产品名称,预估尾程费用USD"></el-input>
+          <el-button size="small" style="margin-top:8px" v-if="isAdmin" @click="importInvOsText" :loading="maintImporting">解析粘贴内容</el-button>
           <el-table :data="pagedInvOsRows" size="small" stripe max-height="430" style="margin-top:14px" border>
-            <el-table-column label="SKU" width="120" fixed><template #default="s"><el-input v-model="s.row.sku" size="small"></el-input></template></el-table-column>
-            <el-table-column label="产品名称" min-width="130"><template #default="s"><el-input v-model="s.row.name" size="small"></el-input></template></el-table-column>
-            <el-table-column label="重量KG" width="90"><template #default="s"><el-input v-model="s.row.wkg" size="small"></el-input></template></el-table-column>
-            <el-table-column label="长CM" width="80"><template #default="s"><el-input v-model="s.row.lcm" size="small"></el-input></template></el-table-column>
-            <el-table-column label="宽CM" width="80"><template #default="s"><el-input v-model="s.row.wcm" size="small"></el-input></template></el-table-column>
-            <el-table-column label="高CM" width="80"><template #default="s"><el-input v-model="s.row.hcm" size="small"></el-input></template></el-table-column>
-            <el-table-column label="重量LB" width="90"><template #default="s"><el-input v-model="s.row.wlb" size="small"></el-input></template></el-table-column>
-            <el-table-column label="长IN" width="75"><template #default="s"><el-input v-model="s.row.lin" size="small"></el-input></template></el-table-column>
-            <el-table-column label="宽IN" width="75"><template #default="s"><el-input v-model="s.row.win" size="small"></el-input></template></el-table-column>
-            <el-table-column label="高IN" width="75"><template #default="s"><el-input v-model="s.row.hin" size="small"></el-input></template></el-table-column>
-            <el-table-column label="托盘(IN)" width="130"><template #default="s"><el-input v-model="s.row.pallet" size="small"></el-input></template></el-table-column>
-            <el-table-column label="托盘LB" width="85"><template #default="s"><el-input v-model="s.row.plb" size="small"></el-input></template></el-table-column>
-            <el-table-column label="尾程费用$" width="100"><template #default="s"><el-input v-model="s.row.tailusd" size="small"></el-input></template></el-table-column>
+            <el-table-column label="SKU" width="120" fixed><template #default="s"><el-input v-model="s.row.sku" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="产品名称" min-width="130"><template #default="s"><el-input v-model="s.row.name" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="重量KG" width="90"><template #default="s"><el-input v-model="s.row.wkg" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="长CM" width="80"><template #default="s"><el-input v-model="s.row.lcm" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="宽CM" width="80"><template #default="s"><el-input v-model="s.row.wcm" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="高CM" width="80"><template #default="s"><el-input v-model="s.row.hcm" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="重量LB" width="90"><template #default="s"><el-input v-model="s.row.wlb" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="长IN" width="75"><template #default="s"><el-input v-model="s.row.lin" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="宽IN" width="75"><template #default="s"><el-input v-model="s.row.win" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="高IN" width="75"><template #default="s"><el-input v-model="s.row.hin" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="托盘(IN)" width="130"><template #default="s"><el-input v-model="s.row.pallet" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="托盘LB" width="85"><template #default="s"><el-input v-model="s.row.plb" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="尾程费用$" width="100"><template #default="s"><el-input v-model="s.row.tailusd" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
             <el-table-column prop="status" label="状态" width="90"><template #default="s"><el-tag size="small" effect="plain">{{s.row.status||'已保存'}}</el-tag></template></el-table-column>
-            <el-table-column label="操作" width="80"><template #default="s"><el-button size="small" type="danger" plain @click="delInvOsRow(s.row)">删除</el-button></template></el-table-column>
+            <el-table-column v-if="isAdmin" label="操作" width="80"><template #default="s"><el-button size="small" type="danger" plain @click="delInvOsRow(s.row)">删除</el-button></template></el-table-column>
           </el-table>
           <el-pagination v-model:current-page="maintPg.os" :page-size="200" :total="invOsRows.length" layout="total, prev, pager, next, jumper" small background style="justify-content:flex-end;padding:10px 0 0"></el-pagination>
         </div>
@@ -863,7 +876,7 @@
         <div class="page-title">SKU限价</div>
         <div class="page-desc">平台强制限价维护：限价内的产品必须按限价价格销售；按公司模板列导入</div>
         <div class="card">
-          <div class="toolbar">
+          <div class="toolbar" v-if="isAdmin">
             <el-button type="primary" plain @click="exportInvPlTemplate">下载导入模板</el-button>
             <el-button type="primary" plain @click="$refs.plFile.click()">上传Excel</el-button>
             <input ref="plFile" type="file" accept=".xlsx,.csv,.txt" style="display:none" @change="onMaintFile($event,'pricelimit')">
@@ -876,20 +889,20 @@
             <el-button type="danger" plain @click="clearInvPlRows">清空</el-button>
             <span style="margin-left:auto;color:#909399;font-size:13px">当前 {{invPlRows.length}} 条</span>
           </div>
-          <el-input v-model="invPlText" type="textarea" :rows="3" placeholder="也可直接粘贴：每行 SKU,限价平台,限价价格"></el-input>
-          <el-button size="small" style="margin-top:8px" @click="importInvPlText" :loading="maintImporting">解析粘贴内容</el-button>
+          <el-input v-if="isAdmin" v-model="invPlText" type="textarea" :rows="3" placeholder="也可直接粘贴：每行 SKU,限价平台,限价价格"></el-input>
+          <el-button size="small" style="margin-top:8px" v-if="isAdmin" @click="importInvPlText" :loading="maintImporting">解析粘贴内容</el-button>
           <el-table :data="pagedInvPlRows" size="small" stripe max-height="430" style="margin-top:14px" border>
-            <el-table-column label="SKU" width="120" fixed><template #default="s"><el-input v-model="s.row.sku" size="small"></el-input></template></el-table-column>
-            <el-table-column label="中文标题" min-width="170"><template #default="s"><el-input v-model="s.row.name" size="small"></el-input></template></el-table-column>
-            <el-table-column label="限价平台" width="120"><template #default="s"><el-input v-model="s.row.platform" size="small"></el-input></template></el-table-column>
-            <el-table-column label="币种" width="80"><template #default="s"><el-input v-model="s.row.ccy" size="small"></el-input></template></el-table-column>
-            <el-table-column label="限价价格" width="100"><template #default="s"><el-input v-model="s.row.price" size="small"></el-input></template></el-table-column>
-            <el-table-column label="生效日期" width="120"><template #default="s"><el-input v-model="s.row.effdate" size="small"></el-input></template></el-table-column>
-            <el-table-column label="启用状态" width="100"><template #default="s"><el-input v-model="s.row.st" size="small"></el-input></template></el-table-column>
-            <el-table-column label="创建人" width="90"><template #default="s"><el-input v-model="s.row.creator" size="small"></el-input></template></el-table-column>
-            <el-table-column label="审核人" width="90"><template #default="s"><el-input v-model="s.row.auditor" size="small"></el-input></template></el-table-column>
+            <el-table-column label="SKU" width="120" fixed><template #default="s"><el-input v-model="s.row.sku" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="中文标题" min-width="170"><template #default="s"><el-input v-model="s.row.name" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="限价平台" width="120"><template #default="s"><el-input v-model="s.row.platform" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="币种" width="80"><template #default="s"><el-input v-model="s.row.ccy" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="限价价格" width="100"><template #default="s"><el-input v-model="s.row.price" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="生效日期" width="120"><template #default="s"><el-input v-model="s.row.effdate" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="启用状态" width="100"><template #default="s"><el-input v-model="s.row.st" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="创建人" width="90"><template #default="s"><el-input v-model="s.row.creator" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
+            <el-table-column label="审核人" width="90"><template #default="s"><el-input v-model="s.row.auditor" size="small" :disabled="!isAdmin"></el-input></template></el-table-column>
             <el-table-column prop="status" label="状态" width="90"><template #default="s"><el-tag size="small" effect="plain">{{s.row.status||'已保存'}}</el-tag></template></el-table-column>
-            <el-table-column label="操作" width="80"><template #default="s"><el-button size="small" type="danger" plain @click="delInvPlRow(s.row)">删除</el-button></template></el-table-column>
+            <el-table-column v-if="isAdmin" label="操作" width="80"><template #default="s"><el-button size="small" type="danger" plain @click="delInvPlRow(s.row)">删除</el-button></template></el-table-column>
           </el-table>
           <el-pagination v-model:current-page="maintPg.pl" :page-size="200" :total="invPlRows.length" layout="total, prev, pager, next, jumper" small background style="justify-content:flex-end;padding:10px 0 0"></el-pagination>
         </div>
@@ -918,61 +931,121 @@
       <!-- ========== 库存查询 ========== -->
       <template v-if="page==='inv-query'">
         <div class="page-title">库存查询</div>
-        <div class="page-desc">按 SPU / SKU / 分类 / 国家 查库存与可售天数；可售天数=库存÷日均销量；预计断货日期=今天+在库可售天数</div>
+        <div class="page-desc">与上一周期（{{invPrevD||'无'}}）对比安全等级/价格/库存/日均销量；可售天数=海外仓库存÷日均销量；断货日期=今天+对应可售天数；点上方卡片可按该异常筛选</div>
+        <div class="kpi-row" style="grid-template-columns:repeat(auto-fit,minmax(118px,1fr));margin-bottom:12px">
+          <div class="kpi-card" v-for="t in INV_ALERT_TYPES" :key="t" style="cursor:pointer;padding:10px 12px" @click="setInvQ2(t)">
+            <div class="label" style="font-size:12px">{{t}}</div>
+            <div class="value" style="font-size:20px" :class="(invAlertSummaryQ[t]||0)>0?(t==='侵权违规'||t==='断货'?'red':'blue'):'green'">{{invAlertSummaryQ[t]||0}}</div>
+          </div>
+        </div>
         <div class="page-desc">
-          <el-select v-model="invCur" placeholder="选择周期" style="width:150px" @change="ensureInvLoaded">
+          <el-select v-model="invCur" placeholder="选择周期" style="width:140px" @change="ensureInvLoaded">
             <el-option v-for="p in [...invPeriods].reverse()" :key="p.d" :label="p.d" :value="p.d"></el-option>
           </el-select>
           <el-radio-group v-model="invQ.dim" size="small" style="margin-left:8px">
             <el-radio-button value="sku">按SKU</el-radio-button>
             <el-radio-button value="spu">按SPU</el-radio-button>
           </el-radio-group>
-          <el-select v-model="invQ.country" placeholder="全部国家" clearable filterable style="width:120px;margin-left:8px">
+          <el-select v-model="invQ.country" placeholder="全部国家" clearable filterable style="width:115px;margin-left:8px">
             <el-option v-for="c in invCountries" :key="c" :label="c" :value="c"></el-option>
           </el-select>
-          <el-select v-model="invQ.cat1" placeholder="一级分类" clearable filterable style="width:125px;margin-left:8px">
+          <el-select v-model="invQ.cat1" placeholder="一级分类" clearable filterable style="width:115px;margin-left:8px">
             <el-option v-for="c in invCatOpts1" :key="c" :label="c" :value="c"></el-option>
           </el-select>
-          <el-select v-model="invQ.cat2" placeholder="二级分类" clearable filterable style="width:125px">
+          <el-select v-model="invQ.cat2" placeholder="二级分类" clearable filterable style="width:115px">
             <el-option v-for="c in invCatOpts2" :key="c" :label="c" :value="c"></el-option>
           </el-select>
-          <el-select v-model="invQ.cat3" placeholder="三级分类" clearable filterable style="width:125px">
+          <el-select v-model="invQ.cat3" placeholder="三级分类" clearable filterable style="width:115px">
             <el-option v-for="c in invCatOpts3" :key="c" :label="c" :value="c"></el-option>
           </el-select>
-          <el-input v-model="invQ.q" placeholder="搜SPU/SKU/产品名称" clearable style="width:170px"></el-input>
-          <el-button size="small" @click="invQ.country='';invQ.cat1='';invQ.cat2='';invQ.cat3='';invQ.q=''">重置</el-button>
+          <el-select v-model="invQ2.safe" placeholder="安全等级变化" clearable style="width:125px;margin-left:8px">
+            <el-option label="有变化" value="变化"></el-option>
+            <el-option label="安全预警" value="预警"></el-option>
+          </el-select>
+          <el-select v-model="invQ2.price" placeholder="价格涨跌" clearable style="width:115px">
+            <el-option label="有降价" value="有降价"></el-option>
+            <el-option label="降价恢复" value="降价恢复"></el-option>
+            <el-option label="有变化" value="价格变化"></el-option>
+          </el-select>
+          <el-select v-model="invQ2.stock" placeholder="库存变化" clearable style="width:115px">
+            <el-option label="到货" value="到货"></el-option>
+            <el-option label="断货" value="断货"></el-option>
+            <el-option label="库存上升" value="库存上升"></el-option>
+            <el-option label="库存下降" value="库存下降"></el-option>
+          </el-select>
+          <el-select v-model="invQ2.daily" placeholder="日均销量变化" clearable style="width:125px">
+            <el-option label="销量上升" value="销量上升"></el-option>
+            <el-option label="销量下降" value="销量下降"></el-option>
+          </el-select>
+          <el-input v-model="invQ.q" placeholder="搜SPU/SKU/产品名称" clearable style="width:160px"></el-input>
+          <el-button size="small" @click="invQ.country='';invQ.cat1='';invQ.cat2='';invQ.cat3='';invQ.q='';invQ2.safe='';invQ2.price='';invQ2.stock='';invQ2.daily=''">重置</el-button>
           <el-button type="primary" plain size="small" @click="exportInvQuery">导出Excel</el-button>
           <el-popover placement="bottom-end" width="200" trigger="click">
             <template #reference><el-button size="small">自定义列</el-button></template>
             <el-checkbox v-for="c in INV_COLS" :key="c.key" :model-value="invColOn(c.key)" @change="v=>invToggleCol(c.key,v)" style="display:flex">{{c.label}}</el-checkbox>
           </el-popover>
-          <el-tag effect="plain" v-if="invPrevD">对比周期：{{invPrevD}}（库存预警页看明细）</el-tag>
         </div>
         <div class="card" style="padding:0 0 10px">
-          <el-table :data="invQueryPaged" size="small" stripe max-height="620" border>
-            <el-table-column prop="key" :label="invQ.dim==='sku'?'SKU':'SPU'" width="115" fixed sortable></el-table-column>
-            <el-table-column prop="name" label="产品名称" width="170" fixed show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{s.row.name}}</span></template></el-table-column>
-            <el-table-column v-if="invQ.dim==='sku'" prop="spu" label="SPU" width="100" sortable></el-table-column>
-            <el-table-column prop="cat1" label="一级分类" width="110" sortable show-overflow-tooltip></el-table-column>
-            <el-table-column prop="cat2" label="二级分类" width="110" sortable show-overflow-tooltip></el-table-column>
-            <el-table-column prop="cat3" label="三级分类" width="120" sortable show-overflow-tooltip></el-table-column>
-            <el-table-column prop="ptype" label="产品类型" width="85" sortable><template #default="s">{{s.row.ptype||'-'}}</template></el-table-column>
-            <el-table-column v-if="invColOn('osA')" label="海外仓可用" width="92" align="right" sortable prop="osA"><template #default="s"><span class="num">{{fmtN(s.row.osA)}}</span></template></el-table-column>
-            <el-table-column v-if="invColOn('osR')" label="海外仓实际" width="92" align="right" sortable prop="osR"><template #default="s"><span class="num">{{fmtN(s.row.osR)}}</span></template></el-table-column>
-            <el-table-column v-if="invColOn('osT')" label="海外仓在途" width="92" align="right" sortable prop="osT"><template #default="s"><span class="num">{{fmtN(s.row.osT)}}</span></template></el-table-column>
-            <el-table-column v-if="invColOn('osTtl')" label="海外仓总库存" width="100" align="right" sortable prop="osTtl"><template #default="s"><span class="num">{{fmtN(s.row.osTtl)}}</span></template></el-table-column>
-            <el-table-column v-if="invColOn('midA')" label="中转仓可用" width="92" align="right" sortable prop="midA"><template #default="s"><span class="num">{{fmtN(s.row.midA)}}</span></template></el-table-column>
-            <el-table-column v-if="invColOn('midT')" label="中转仓在途" width="92" align="right" sortable prop="midT"><template #default="s"><span class="num">{{fmtN(s.row.midT)}}</span></template></el-table-column>
-            <el-table-column v-if="invColOn('midR')" label="中转仓实际" width="92" align="right" sortable prop="midR"><template #default="s"><span class="num">{{fmtN(s.row.midR)}}</span></template></el-table-column>
-            <el-table-column v-if="invColOn('midTtl')" label="中转仓总库存" width="100" align="right" sortable prop="midTtl"><template #default="s"><span class="num">{{fmtN(s.row.midTtl)}}</span></template></el-table-column>
-            <el-table-column v-if="invColOn('ttl')" label="总库存" width="90" align="right" sortable prop="ttl"><template #default="s"><span class="num">{{fmtN(s.row.ttl)}}</span></template></el-table-column>
-            <el-table-column v-if="invColOn('daily')" label="日均销量" width="85" align="right" sortable prop="daily"><template #default="s"><span class="num">{{fmtN(s.row.daily)}}</span></template></el-table-column>
-            <el-table-column v-if="invColOn('daysA')" label="在库可售天数" width="100" align="right" sortable prop="daysA"><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
-            <el-table-column v-if="invColOn('daysT')" label="在途可售天数" width="100" align="right" sortable prop="daysT"><template #default="s">{{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
-            <el-table-column v-if="invColOn('daysTtl')" label="总可售天数" width="95" align="right" sortable prop="daysTtl"><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
-            <el-table-column v-if="invColOn('stockDate')" label="预计断货日期" width="110" prop="stockDate"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
+          <el-table :data="invQueryPaged" size="small" stripe max-height="620" border show-summary :summary-method="invQuerySummary">
+            <el-table-column prop="key" :label="invQ.dim==='sku'?'SKU':'SPU'" width="105" fixed sortable></el-table-column>
+            <el-table-column prop="name" label="产品名称" width="140" fixed show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{s.row.name}}</span></template></el-table-column>
+            <el-table-column v-if="invQ.dim==='sku'" prop="spu" label="SPU" width="90" sortable></el-table-column>
+            <el-table-column prop="cat1" label="一级分类" width="92" sortable show-overflow-tooltip></el-table-column>
+            <el-table-column prop="cat2" label="二级分类" width="92" sortable show-overflow-tooltip></el-table-column>
+            <el-table-column prop="cat3" label="三级分类" width="100" sortable show-overflow-tooltip></el-table-column>
+            <el-table-column label="安全等级">
+              <el-table-column prop="safe" label="本期" width="92" sortable><template #default="s"><el-tag v-if="s.row.safeBad" type="danger" size="small" effect="plain">{{s.row.safe||'空'}}</el-tag><span v-else>{{s.row.safe||'空'}}</span></template></el-table-column>
+              <el-table-column prop="prevSafe" label="上期" width="85"><template #default="s">{{s.row.prevSafe||'空'}}</template></el-table-column>
+              <el-table-column prop="safeChg" label="变化" width="78" sortable><template #default="s"><el-tag v-if="s.row.safeChg" :type="s.row.safeBad?'danger':'warning'" size="small" effect="plain">{{s.row.prevSafe?'变化':'新增'}}</el-tag><span v-else>-</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="降价对比">
+              <el-table-column prop="drop" label="本期价$" width="88" align="right" sortable><template #default="s"><span class="num">{{s.row.drop>0?fmtN(s.row.drop):'-'}}</span></template></el-table-column>
+              <el-table-column prop="prevDrop" label="上期价$" width="88" align="right" sortable><template #default="s"><span class="num">{{s.row.prevDrop>0?fmtN(s.row.prevDrop):'-'}}</span></template></el-table-column>
+              <el-table-column prop="pricePct" label="涨跌" width="92" align="right" sortable><template #default="s"><span v-if="s.row.priceChg&&s.row.prevDrop>0" :class="s.row.pricePct>0?'warn-red':'green'" style="font-weight:600">{{s.row.pricePct>0?'↑':'↓'}}{{Math.abs(s.row.pricePct).toFixed(1)}}%</span><span v-else-if="s.row.drop>0&&!s.row.prevDrop" class="green" style="font-weight:600">↓新降价</span><span v-else>-</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="SKU限价">
+              <el-table-column prop="plFlag" label="是否限价" width="82" sortable><template #default="s"><el-tag v-if="s.row.plFlag" type="warning" size="small" effect="plain">限价</el-tag><span v-else>-</span></template></el-table-column>
+              <el-table-column prop="plPrice" label="限价价格" width="88" align="right"><template #default="s"><span class="num">{{s.row.plFlag?s.row.plPrice:'-'}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="超尺寸">
+              <el-table-column prop="osFlag" label="是否" width="76" sortable><template #default="s"><el-tag v-if="s.row.osFlag" size="small" effect="plain">超尺寸</el-tag><span v-else>-</span></template></el-table-column>
+              <el-table-column prop="osTail" label="尾程$" width="82" align="right"><template #default="s"><span class="num">{{s.row.osFlag?s.row.osTail:'-'}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="海外仓">
+              <el-table-column v-if="invColOn('osA')" prop="osA" label="可用" width="88" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.osA)}}</span></template></el-table-column>
+              <el-table-column v-if="invColOn('prevOsA')" prop="prevOsA" label="上期可用" width="88" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.prevOsA)}}</span></template></el-table-column>
+              <el-table-column prop="osChg" label="变化(到仓)" width="95" align="right" sortable><template #default="s"><span class="num" :class="s.row.osChg<0?'warn-red':(s.row.osChg>0?'green':'')" style="font-weight:600">{{(s.row.osChg>0?'+':'')+fmtN(s.row.osChg)}}</span></template></el-table-column>
+              <el-table-column v-if="invColOn('osR')" prop="osR" label="实际" width="85" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.osR)}}</span></template></el-table-column>
+              <el-table-column v-if="invColOn('osT')" prop="osT" label="在途" width="85" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.osT)}}</span></template></el-table-column>
+              <el-table-column v-if="invColOn('osTtl')" prop="osTtl" label="总库存" width="92" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.osTtl)}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="日均销量">
+              <el-table-column v-if="invColOn('daily')" prop="daily" label="本期" width="78" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.daily)}}</span></template></el-table-column>
+              <el-table-column v-if="invColOn('prevDaily')" prop="prevDaily" label="上期" width="78" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.prevDaily)}}</span></template></el-table-column>
+              <el-table-column prop="dailyChg" label="变化" width="82" align="right" sortable><template #default="s"><span class="num" :class="s.row.dailyChg<0?'warn-red':(s.row.dailyChg>0?'green':'')">{{(s.row.dailyChg>0?'+':'')+fmtN(+s.row.dailyChg.toFixed(2))}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="可售天数">
+              <el-table-column v-if="invColOn('daysA')" prop="daysA" label="在库" width="80" align="right" sortable><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
+              <el-table-column v-if="invColOn('daysT')" prop="daysT" label="在途" width="80" align="right" sortable><template #default="s">{{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
+              <el-table-column v-if="invColOn('daysTtl')" prop="daysTtl" label="总" width="80" align="right" sortable><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
+            </el-table-column>
+            <el-table-column label="断货日期">
+              <el-table-column v-if="invColOn('stockDate')" prop="stockDate" label="在库" width="100"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
+              <el-table-column v-if="invColOn('stockDateT')" prop="stockDateT" label="在途" width="100"><template #default="s">{{s.row.stockDateT||'-'}}</template></el-table-column>
+              <el-table-column v-if="invColOn('stockDateTtl')" prop="stockDateTtl" label="总" width="100"><template #default="s">{{s.row.stockDateTtl||'-'}}</template></el-table-column>
+            </el-table-column>
+            <el-table-column label="中转仓">
+              <el-table-column v-if="invColOn('midA')" prop="midA" label="可用" width="85" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.midA)}}</span></template></el-table-column>
+              <el-table-column v-if="invColOn('midT')" prop="midT" label="在途" width="85" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.midT)}}</span></template></el-table-column>
+              <el-table-column v-if="invColOn('midR')" prop="midR" label="实际" width="85" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.midR)}}</span></template></el-table-column>
+              <el-table-column v-if="invColOn('midTtl')" prop="midTtl" label="总库存" width="92" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.midTtl)}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="全段(海外+中转)">
+              <el-table-column v-if="invColOn('totA')" prop="totA" label="可用" width="88" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.totA)}}</span></template></el-table-column>
+              <el-table-column v-if="invColOn('totT')" prop="totT" label="在途" width="88" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.totT)}}</span></template></el-table-column>
+              <el-table-column v-if="invColOn('ttl')" prop="ttl" label="总库存" width="95" align="right" sortable><template #default="s"><span class="num" style="color:#2563eb">{{fmtN(s.row.ttl)}}</span></template></el-table-column>
+            </el-table-column>
           </el-table>
-          <div style="padding:8px 12px 0;font-size:12px;color:#606266">筛选合计（{{invQueryTotals.n}} 行）：海外仓可用 <b class="num">{{fmtN(invQueryTotals.osA)}}</b> ｜ 海外仓在途 <b class="num">{{fmtN(invQueryTotals.osT)}}</b> ｜ 中转仓总库存 <b class="num">{{fmtN(invQueryTotals.midTtl)}}</b> ｜ 总库存 <b class="num" style="color:#2563eb">{{fmtN(invQueryTotals.ttl)}}</b> ｜ 日均销量 <b class="num">{{fmtN(invQueryTotals.daily)}}</b></div>
           <el-pagination v-model:current-page="invPg.page" :page-size="invPg.size" :total="invQueryRows.length" layout="total, prev, pager, next, jumper" small background style="justify-content:flex-end;padding:10px 10px 0"></el-pagination>
         </div>
       </template>
@@ -1052,33 +1125,74 @@
         </div>
         <div class="card">
           <h3>国家透视</h3>
-          <el-table :data="invCountryAgg?invCountryAgg.rows:[]" size="small" stripe max-height="320" border>
-            <el-table-column prop="country" label="国家" width="100" fixed sortable></el-table-column>
-            <el-table-column label="海外仓可用" width="100" align="right" sortable prop="osA"><template #default="s"><span class="num">{{fmtN(s.row.osA)}}</span></template></el-table-column>
-            <el-table-column label="海外仓实际" width="100" align="right" sortable prop="osR"><template #default="s"><span class="num">{{fmtN(s.row.osR)}}</span></template></el-table-column>
-            <el-table-column label="海外仓在途" width="100" align="right" sortable prop="osT"><template #default="s"><span class="num">{{fmtN(s.row.osT)}}</span></template></el-table-column>
-            <el-table-column label="海外仓总库存" width="105" align="right" sortable prop="osTtl"><template #default="s"><span class="num">{{fmtN(s.row.osTtl)}}</span></template></el-table-column>
+          <el-table :data="invCountryRowsDisp" size="small" stripe max-height="360" border :row-class-name="invSumClass">
+              <el-table-column prop="country" label="国家" width="90" fixed sortable></el-table-column>
+              <el-table-column label="SPU数" width="76" align="right" sortable prop="spuN"></el-table-column>
+              <el-table-column label="SKU数" width="76" align="right" sortable prop="skuN"></el-table-column>
+            <el-table-column label="海外仓">
+              <el-table-column label="可用" width="90" align="right" sortable prop="osA"><template #default="s"><span class="num">{fmtN(s.row.osA)}}</span></template></el-table-column>
+              <el-table-column label="在途" width="90" align="right" sortable prop="osT"><template #default="s"><span class="num">{fmtN(s.row.osT)}}</span></template></el-table-column>
+              <el-table-column label="实际" width="90" align="right" sortable prop="osR"><template #default="s"><span class="num">{fmtN(s.row.osR)}}</span></template></el-table-column>
+              <el-table-column label="总库存" width="94" align="right" sortable prop="osTtl"><template #default="s"><span class="num">{fmtN(s.row.osTtl)}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="中转仓">
+              <el-table-column label="可用" width="90" align="right" sortable prop="midA"><template #default="s"><span class="num">{fmtN(s.row.midA)}}</span></template></el-table-column>
+              <el-table-column label="在途" width="90" align="right" sortable prop="midT"><template #default="s"><span class="num">{fmtN(s.row.midT)}}</span></template></el-table-column>
+              <el-table-column label="实际" width="90" align="right" sortable prop="midR"><template #default="s"><span class="num">{fmtN(s.row.midR)}}</span></template></el-table-column>
+              <el-table-column label="总库存" width="94" align="right" sortable prop="midTtl"><template #default="s"><span class="num">{fmtN(s.row.midTtl)}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="全段(海外+中转)">
+              <el-table-column label="可用" width="90" align="right" sortable prop="totA"><template #default="s"><span class="num">{fmtN(s.row.totA)}}</span></template></el-table-column>
+              <el-table-column label="在途" width="90" align="right" sortable prop="totT"><template #default="s"><span class="num">{fmtN(s.row.totT)}}</span></template></el-table-column>
+              <el-table-column label="总库存" width="94" align="right" sortable prop="ttl"><template #default="s"><span class="num">{fmtN(s.row.ttl)}}</span></template></el-table-column>
+            </el-table-column>
             <el-table-column label="日均销量" width="90" align="right" sortable prop="daily"><template #default="s"><span class="num">{{fmtN(s.row.daily)}}</span></template></el-table-column>
-            <el-table-column label="在库可售天数" width="105" align="right" sortable prop="daysA"><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
-            <el-table-column label="总可售天数" width="100" align="right" sortable prop="daysTtl"><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
-            <el-table-column label="预计断货日期" width="110" prop="stockDate"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
+            <el-table-column label="可售天数">
+              <el-table-column label="在库" width="82" align="right" sortable prop="daysA"><template #default="s">{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
+              <el-table-column label="在途" width="82" align="right" sortable prop="daysT"><template #default="s">{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
+              <el-table-column label="总" width="82" align="right" sortable prop="daysTtl"><template #default="s">{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
+            </el-table-column>
+            <el-table-column label="断货日期">
+              <el-table-column label="在库" width="100" prop="stockDate"><template #default="s">{s.row.stockDate||'-'}}</template></el-table-column>
+              <el-table-column label="在途" width="100" prop="stockDateT"><template #default="s">{s.row.stockDateT||'-'}}</template></el-table-column>
+              <el-table-column label="总" width="100" prop="stockDateTtl"><template #default="s">{s.row.stockDateTtl||'-'}}</template></el-table-column>
+            </el-table-column>
           </el-table>
         </div>
         <div class="card">
           <h3>分类透视</h3>
-          <el-table :data="invCatAgg" size="small" stripe max-height="380" border>
-            <el-table-column prop="cat" label="分类" width="150" fixed sortable></el-table-column>
-            <el-table-column label="SPU数" width="80" align="right" sortable prop="spuN"></el-table-column>
-            <el-table-column label="SKU数" width="80" align="right" sortable prop="skuN"></el-table-column>
-            <el-table-column label="海外仓可用" width="100" align="right" sortable prop="osA"><template #default="s"><span class="num">{{fmtN(s.row.osA)}}</span></template></el-table-column>
-            <el-table-column label="海外仓在途" width="100" align="right" sortable prop="osT"><template #default="s"><span class="num">{{fmtN(s.row.osT)}}</span></template></el-table-column>
-            <el-table-column label="海外仓总库存" width="105" align="right" sortable prop="osTtl"><template #default="s"><span class="num">{{fmtN(s.row.osTtl)}}</span></template></el-table-column>
-            <el-table-column label="中转仓总库存" width="105" align="right" sortable prop="midTtl"><template #default="s"><span class="num">{{fmtN(s.row.midTtl)}}</span></template></el-table-column>
-            <el-table-column label="总库存" width="90" align="right" sortable prop="ttl"><template #default="s"><span class="num">{{fmtN(s.row.ttl)}}</span></template></el-table-column>
+          <el-table :data="invCatRowsDisp" size="small" stripe max-height="360" border :row-class-name="invSumClass">
+              <el-table-column prop="cat" label="分类" width="140" fixed sortable show-overflow-tooltip></el-table-column>
+              <el-table-column label="SPU数" width="76" align="right" sortable prop="spuN"></el-table-column>
+              <el-table-column label="SKU数" width="76" align="right" sortable prop="skuN"></el-table-column>
+            <el-table-column label="海外仓">
+              <el-table-column label="可用" width="90" align="right" sortable prop="osA"><template #default="s"><span class="num">{fmtN(s.row.osA)}}</span></template></el-table-column>
+              <el-table-column label="在途" width="90" align="right" sortable prop="osT"><template #default="s"><span class="num">{fmtN(s.row.osT)}}</span></template></el-table-column>
+              <el-table-column label="实际" width="90" align="right" sortable prop="osR"><template #default="s"><span class="num">{fmtN(s.row.osR)}}</span></template></el-table-column>
+              <el-table-column label="总库存" width="94" align="right" sortable prop="osTtl"><template #default="s"><span class="num">{fmtN(s.row.osTtl)}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="中转仓">
+              <el-table-column label="可用" width="90" align="right" sortable prop="midA"><template #default="s"><span class="num">{fmtN(s.row.midA)}}</span></template></el-table-column>
+              <el-table-column label="在途" width="90" align="right" sortable prop="midT"><template #default="s"><span class="num">{fmtN(s.row.midT)}}</span></template></el-table-column>
+              <el-table-column label="实际" width="90" align="right" sortable prop="midR"><template #default="s"><span class="num">{fmtN(s.row.midR)}}</span></template></el-table-column>
+              <el-table-column label="总库存" width="94" align="right" sortable prop="midTtl"><template #default="s"><span class="num">{fmtN(s.row.midTtl)}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="全段(海外+中转)">
+              <el-table-column label="可用" width="90" align="right" sortable prop="totA"><template #default="s"><span class="num">{fmtN(s.row.totA)}}</span></template></el-table-column>
+              <el-table-column label="在途" width="90" align="right" sortable prop="totT"><template #default="s"><span class="num">{fmtN(s.row.totT)}}</span></template></el-table-column>
+              <el-table-column label="总库存" width="94" align="right" sortable prop="ttl"><template #default="s"><span class="num">{fmtN(s.row.ttl)}}</span></template></el-table-column>
+            </el-table-column>
             <el-table-column label="日均销量" width="90" align="right" sortable prop="daily"><template #default="s"><span class="num">{{fmtN(s.row.daily)}}</span></template></el-table-column>
-            <el-table-column label="在库可售天数" width="105" align="right" sortable prop="daysA"><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
-            <el-table-column label="总可售天数" width="100" align="right" sortable prop="daysTtl"><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
-            <el-table-column label="预计断货日期" width="110" prop="stockDate"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
+            <el-table-column label="可售天数">
+              <el-table-column label="在库" width="82" align="right" sortable prop="daysA"><template #default="s">{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
+              <el-table-column label="在途" width="82" align="right" sortable prop="daysT"><template #default="s">{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
+              <el-table-column label="总" width="82" align="right" sortable prop="daysTtl"><template #default="s">{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
+            </el-table-column>
+            <el-table-column label="断货日期">
+              <el-table-column label="在库" width="100" prop="stockDate"><template #default="s">{s.row.stockDate||'-'}}</template></el-table-column>
+              <el-table-column label="在途" width="100" prop="stockDateT"><template #default="s">{s.row.stockDateT||'-'}}</template></el-table-column>
+              <el-table-column label="总" width="100" prop="stockDateTtl"><template #default="s">{s.row.stockDateTtl||'-'}}</template></el-table-column>
+            </el-table-column>
           </el-table>
         </div>
         <div class="card">
@@ -1088,17 +1202,38 @@
               <el-radio-button value="store">按店铺</el-radio-button>
             </el-radio-group>
           </h3>
-          <el-table :data="invTeamAgg" size="small" stripe max-height="380" border>
-            <el-table-column prop="name" :label="invTeamDim==='owner'?'运营人员':'店铺'" width="130" fixed sortable></el-table-column>
-            <el-table-column label="上架SPU数" width="95" align="right" sortable prop="spuN"></el-table-column>
-            <el-table-column label="上架SKU数" width="95" align="right" sortable prop="skuN"></el-table-column>
-            <el-table-column label="海外仓可用" width="100" align="right" sortable prop="osA"><template #default="s"><span class="num">{{fmtN(s.row.osA)}}</span></template></el-table-column>
-            <el-table-column label="海外仓在途" width="100" align="right" sortable prop="osT"><template #default="s"><span class="num">{{fmtN(s.row.osT)}}</span></template></el-table-column>
-            <el-table-column label="中转仓总库存" width="105" align="right" sortable prop="midTtl"><template #default="s"><span class="num">{{fmtN(s.row.midTtl)}}</span></template></el-table-column>
-            <el-table-column label="总库存" width="90" align="right" sortable prop="ttl"><template #default="s"><span class="num">{{fmtN(s.row.ttl)}}</span></template></el-table-column>
+          <el-table :data="invTeamRowsDisp" size="small" stripe max-height="360" border :row-class-name="invSumClass">
+              <el-table-column prop="name" :label="invTeamDim==='owner'?'运营人员':'店铺'" width="120" fixed sortable show-overflow-tooltip></el-table-column>
+              <el-table-column label="SPU数" width="76" align="right" sortable prop="spuN"></el-table-column>
+              <el-table-column label="SKU数" width="76" align="right" sortable prop="skuN"></el-table-column>
+            <el-table-column label="海外仓">
+              <el-table-column label="可用" width="90" align="right" sortable prop="osA"><template #default="s"><span class="num">{fmtN(s.row.osA)}}</span></template></el-table-column>
+              <el-table-column label="在途" width="90" align="right" sortable prop="osT"><template #default="s"><span class="num">{fmtN(s.row.osT)}}</span></template></el-table-column>
+              <el-table-column label="实际" width="90" align="right" sortable prop="osR"><template #default="s"><span class="num">{fmtN(s.row.osR)}}</span></template></el-table-column>
+              <el-table-column label="总库存" width="94" align="right" sortable prop="osTtl"><template #default="s"><span class="num">{fmtN(s.row.osTtl)}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="中转仓">
+              <el-table-column label="可用" width="90" align="right" sortable prop="midA"><template #default="s"><span class="num">{fmtN(s.row.midA)}}</span></template></el-table-column>
+              <el-table-column label="在途" width="90" align="right" sortable prop="midT"><template #default="s"><span class="num">{fmtN(s.row.midT)}}</span></template></el-table-column>
+              <el-table-column label="实际" width="90" align="right" sortable prop="midR"><template #default="s"><span class="num">{fmtN(s.row.midR)}}</span></template></el-table-column>
+              <el-table-column label="总库存" width="94" align="right" sortable prop="midTtl"><template #default="s"><span class="num">{fmtN(s.row.midTtl)}}</span></template></el-table-column>
+            </el-table-column>
+            <el-table-column label="全段(海外+中转)">
+              <el-table-column label="可用" width="90" align="right" sortable prop="totA"><template #default="s"><span class="num">{fmtN(s.row.totA)}}</span></template></el-table-column>
+              <el-table-column label="在途" width="90" align="right" sortable prop="totT"><template #default="s"><span class="num">{fmtN(s.row.totT)}}</span></template></el-table-column>
+              <el-table-column label="总库存" width="94" align="right" sortable prop="ttl"><template #default="s"><span class="num">{fmtN(s.row.ttl)}}</span></template></el-table-column>
+            </el-table-column>
             <el-table-column label="日均销量" width="90" align="right" sortable prop="daily"><template #default="s"><span class="num">{{fmtN(s.row.daily)}}</span></template></el-table-column>
-            <el-table-column label="在库可售天数" width="105" align="right" sortable prop="daysA"><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
-            <el-table-column label="预计断货日期" width="110" prop="stockDate"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
+            <el-table-column label="可售天数">
+              <el-table-column label="在库" width="82" align="right" sortable prop="daysA"><template #default="s">{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
+              <el-table-column label="在途" width="82" align="right" sortable prop="daysT"><template #default="s">{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
+              <el-table-column label="总" width="82" align="right" sortable prop="daysTtl"><template #default="s">{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
+            </el-table-column>
+            <el-table-column label="断货日期">
+              <el-table-column label="在库" width="100" prop="stockDate"><template #default="s">{s.row.stockDate||'-'}}</template></el-table-column>
+              <el-table-column label="在途" width="100" prop="stockDateT"><template #default="s">{s.row.stockDateT||'-'}}</template></el-table-column>
+              <el-table-column label="总" width="100" prop="stockDateTtl"><template #default="s">{s.row.stockDateTtl||'-'}}</template></el-table-column>
+            </el-table-column>
           </el-table>
         </div>
       </template>
@@ -1119,6 +1254,9 @@
             <div class="kpi-card"><div class="label">上架SKU总数（维护）</div><div class="value">{{fmtN(bigTeam.mSku)}}</div></div>
             <div class="kpi-card"><div class="label">已投放SPU</div><div class="value">{{fmtN(bigTeam.adSpu)}}</div></div>
             <div class="kpi-card"><div class="label">已投放SKU</div><div class="value">{{fmtN(bigTeam.adSku)}}</div></div>
+            <div class="kpi-card"><div class="label">SPU投放率</div><div class="value" :class="bigTeam.mSpu>0&&bigTeam.adSpu<bigTeam.mSpu?'red':'green'">{{bigTeam.mSpu>0?(bigTeam.adSpu/bigTeam.mSpu*100).toFixed(1)+'%':'-'}}</div></div>
+            <div class="kpi-card"><div class="label">SKU投放率</div><div class="value" :class="bigTeam.mSku>0&&bigTeam.adSku<bigTeam.mSku?'red':'green'">{{bigTeam.mSku>0?(bigTeam.adSku/bigTeam.mSku*100).toFixed(1)+'%':'-'}}</div></div>
+            <div class="kpi-card"><div class="label">重点品覆盖率</div><div class="value" :class="bigTeam.keySpus>0&&bigTeam.keyAd<bigTeam.keySpus?'red':'green'">{{bigTeam.keySpus>0?(bigTeam.keyAd/bigTeam.keySpus*100).toFixed(1)+'%':'-'}}</div></div>
             <div class="kpi-card"><div class="label">重点品总数</div><div class="value">{{fmtN(bigTeam.keySpus)}}</div></div>
             <div class="kpi-card"><div class="label">重点品已投放</div><div class="value" :class="bigTeam.keySpus>0&&bigTeam.keyAd<bigTeam.keySpus?'red':'green'">{{bigTeam.keyAd}}<span style="font-size:13px"> / {{bigTeam.keySpus}}</span></div></div>
             <div class="kpi-card"><div class="label">未投放重点品</div><div class="value" :class="bigTeam.keyMiss>0?'red':'green'">{{bigTeam.keyMiss}}</div></div>
@@ -1214,6 +1352,7 @@
           <h4>四、数据范围与权限</h4>
           <ol>
             <li>子账号由管理员创建，可设置仅自己名下、全部店铺、或自定义查看其他负责人店铺。</li>
+            <li>子账号默认可见：广告管理（总览/预警中心/处理记录，数据按店铺权限过滤）、库存管理（库存查询）；系统管理里的超尺寸SKU、SKU限价、参数维护为只读；大盘、库存总览、库存明细仅管理员可见。</li>
             <li>Token 只保存在管理员浏览器；不要把 Token 发给员工。</li>
             <li>旧网站与新网站数据互相独立；新项目默认仓库名为 ad-erp-v2。</li>
           </ol>
@@ -1244,7 +1383,7 @@ function addDays(d,n){ return new Date(d.getTime()+n*86400000); }
 function iso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function monthKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
 
-const DEFAULT_P = {acosK:.30,acosN:.45,spikeK:1.5,spikeN:1.5,minCostK:10,minCostN:10,clickK:20,clickN:30,costK:50,costN:30,impK:200,impN:100,cvrK:.08,cvrN:.03,cpaMulK:3,cpaMulN:3};
+const DEFAULT_P = {acosK:.30,acosN:.45,spikeK:1.5,spikeN:1.5,minCostK:10,minCostN:10,clickK:20,clickN:30,costK:50,costN:30,impK:200,impN:100,cvrK:.08,cvrN:.03,cpaMulK:3,cpaMulN:3,safeLevels:'空,A-安全',dangerKeys:'侵权,违规'};
 
 const app = createApp({
   setup(){
@@ -1258,13 +1397,14 @@ const app = createApp({
     const openGroups = reactive({ad:true, sys:false, help:true, inv:false});
     const menus = computed(()=> session.value?.role==='admin'
       ? [{key:'ad',name:'广告管理',children:[{key:'dash',name:'总览'},{key:'big',name:'大盘'},{key:'alert',name:'预警中心'},{key:'records',name:'处理记录'},{key:'import',name:'广告数据'}]},
-         {key:'inv',name:'库存管理',children:[{key:'inv-dash',name:'库存总览'},{key:'inv-query',name:'库存查询'},{key:'inv-alert',name:'库存预警'},{key:'inv-import',name:'库存明细'}]},
+         {key:'inv',name:'库存管理',children:[{key:'inv-dash',name:'库存总览'},{key:'inv-query',name:'库存查询'},{key:'inv-import',name:'库存明细'}]},
          {key:'sys',name:'系统管理',children:[{key:'spu-master',name:'SPU维护'},{key:'prod',name:'SKU维护'},{key:'sku-map',name:'平台SKU映射'},{key:'store-maint',name:'店铺维护'},{key:'wh-map',name:'仓库对应'},{key:'oversize',name:'超尺寸SKU'},{key:'pricelimit',name:'SKU限价'},{key:'params',name:'参数维护'},{key:'users',name:'账号管理'}]},
          {key:'help',name:'帮助中心',children:[{key:'guide',name:'使用指南'}]}]
-      : [{key:'ad',name:'广告管理',children:[{key:'dash',name:'总览'},{key:'big',name:'大盘'},{key:'alert',name:'预警中心'},{key:'records',name:'处理记录'}]},
-         {key:'inv',name:'库存管理',children:[{key:'inv-query',name:'库存查询'},{key:'inv-alert',name:'库存预警'}]},
-         {key:'sys',name:'系统管理',children:[{key:'params-view',name:'参数查看'}]},
+      : [{key:'ad',name:'广告管理',children:[{key:'dash',name:'总览'},{key:'alert',name:'预警中心'},{key:'records',name:'处理记录'}]},
+         {key:'inv',name:'库存管理',children:[{key:'inv-query',name:'库存查询'}]},
+         {key:'sys',name:'系统管理',children:[{key:'oversize',name:'超尺寸SKU'},{key:'pricelimit',name:'SKU限价'},{key:'params-view',name:'参数维护'}]},
          {key:'help',name:'帮助中心',children:[{key:'guide',name:'使用指南'}]}]);
+    const isAdmin = computed(()=> !!(session.value && session.value.role==='admin'));
 
     const rows = shallowRef([]);
     let _savedP = LS.get('erp2_params', null);
@@ -1365,8 +1505,9 @@ const app = createApp({
         if(!a.daily && +r.daily) a.daily=+r.daily;
         if(+r.midA>a.midA) a.midA=+r.midA; if(+r.midT>a.midT) a.midT=+r.midT; if(+r.midR>a.midR) a.midR=+r.midR;
         const c=String(r.country||'').trim()||'未映射';
-        let ct=a.ct[c]; if(!ct){ ct=a.ct[c]={a:0,r:0,t:0}; }
+        let ct=a.ct[c]; if(!ct){ ct=a.ct[c]={a:0,r:0,t:0,mA:0,mT:0,mR:0}; }
         ct.a+=+r.osA||0; ct.r+=+r.osR||0; ct.t+=+r.osT||0;
+        if(+r.midA>ct.mA)ct.mA=+r.midA||0; if(+r.midT>ct.mT)ct.mT=+r.midT||0; if(+r.midR>ct.mR)ct.mR=+r.midR||0;
       }
       for(const a of bySku.values()){
         a.osA=0; a.osR=0; a.osT=0; a.countries=[];
@@ -1378,61 +1519,129 @@ const app = createApp({
       return bySku;
     }
     function finInv(o){
+      o.osA=+o.osA||0; o.osR=+o.osR||0; o.osT=+o.osT||0; o.midA=+o.midA||0; o.midT=+o.midT||0; o.midR=+o.midR||0; o.daily=+o.daily||0;
       o.osTtl=o.osA+o.osT; o.midTtl=o.midA+o.midT; o.ttl=o.osTtl+o.midTtl;
+      o.totA=o.osA+o.midA; o.totT=o.osT+o.midT;
       o.daysA=o.daily>0?+(o.osA/o.daily).toFixed(1):0;
       o.daysT=o.daily>0?+(o.osT/o.daily).toFixed(1):0;
       o.daysTtl=o.daily>0?+(o.osTtl/o.daily).toFixed(1):0;
-      o.stockDate=o.daysA>0?iso(addDays(new Date(),Math.round(o.daysA))):'';
+      const _d0=new Date(); _d0.setHours(0,0,0,0);
+      o.stockDate=o.daysA>0?iso(addDays(_d0,Math.round(o.daysA))):'';
+      o.stockDateT=o.daysT>0?iso(addDays(_d0,Math.round(o.daysT))):'';
+      o.stockDateTtl=o.daysTtl>0?iso(addDays(_d0,Math.round(o.daysTtl))):'';
     }
     const invAggCur = computed(()=> invCur.value && invData.value[invCur.value] ? aggInv(invData.value[invCur.value]) : null);
     const invAggPrev = computed(()=> invPrevD.value && invData.value[invPrevD.value] ? aggInv(invData.value[invPrevD.value]) : null);
     // SPU ↔ 分类/产品类型 连接
     const spuCatMap = computed(()=>{ const m={}; for(const x of spuMasterRows.value){ const k=String(x.spu||'').trim(); if(!k||m[k]) continue; m[k]={cat1:String(x.cat1||'').trim(),cat2:String(x.cat2||'').trim(),cat3:String(x.cat3||'').trim(),ptype:String(x.ptype||'').trim()}; } return m; });
+    // Excel 日期序列号 → YYYY-MM-DD（如 46319 → 2026-10-21）；已是日期/文本原样返回
+    function xdate(v){ const t=String(v??'').trim(); if(!t) return ''; const n=Number(t);
+      if(!isNaN(n) && n>20000 && n<90000){ const d=new Date(Math.round((n-25569)*86400000)); d.setHours(0,0,0,0); return iso(d); }
+      if(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(t)) return t.replace(/\//g,'-').slice(0,10); return t; }
+    // 安全等级判定：白名单内的等级（含空白=「空」）视为安全；含危险关键词视为不安全；其余按不安全处理
+    function isSafeLevel(s){ const v=String(s??'').trim();
+      const wl=String(P.safeLevels||'').split(/[,，、]/).map(x=>x.trim()).filter(Boolean);
+      if(wl.includes(v)) return true;
+      const dk=String(P.dangerKeys||'').split(/[,，、]/).map(x=>x.trim()).filter(Boolean);
+      if(dk.some(k=>k && v.indexOf(k)>=0)) return false;
+      return false; }
+    // SKU限价 / 超尺寸 查询表
+    const invPlMap = computed(()=>{ const m={}; for(const x of invPlRows.value){ const k=String(x.sku||'').trim(); if(k && !m[k]) m[k]={price:x.price,platform:x.platform,st:x.st}; } return m; });
+    const invOsMap = computed(()=>{ const m={}; for(const x of invOsRows.value){ const k=String(x.sku||'').trim(); if(k && !m[k]) m[k]={tail:x.tailusd,name:x.name}; } return m; });
     function invSpuOf(sku){ const s=String(sku||'').trim(); if(spuCatMap.value[s]) return s; return String(spuOf(s)||''); }
     // ===== 库存查询 =====
     const invQ = reactive({dim:'sku', country:'', cat1:'', cat2:'', cat3:'', q:''});
+    const invQ2 = reactive({safe:'', price:'', stock:'', daily:''});
     const invPg = reactive({page:1, size:200});
     const invColHide = reactive(LS.get('erp2_inv_colhide',null)||{sku:[],spu:[]});
-    const INV_COLS=[{key:'osA',label:'海外仓可用'},{key:'osR',label:'海外仓实际'},{key:'osT',label:'海外仓在途'},{key:'osTtl',label:'海外仓总库存'},{key:'midA',label:'中转仓可用'},{key:'midT',label:'中转仓在途'},{key:'midR',label:'中转仓实际'},{key:'midTtl',label:'中转仓总库存'},{key:'ttl',label:'总库存'},{key:'daily',label:'日均销量'},{key:'daysA',label:'在库可售天数'},{key:'daysT',label:'在途可售天数'},{key:'daysTtl',label:'总可售天数'},{key:'stockDate',label:'预计断货日期'}];
+    const INV_COLS=[{key:'prevOsA',label:'上期海外仓可用'},{key:'osR',label:'海外仓实际'},{key:'osT',label:'海外仓在途'},{key:'osTtl',label:'海外仓总库存'},{key:'prevDaily',label:'上期日均销量'},{key:'daysA',label:'在库可售天数'},{key:'daysT',label:'在途可售天数'},{key:'daysTtl',label:'总可售天数'},{key:'stockDate',label:'在库断货日期'},{key:'stockDateT',label:'在途断货日期'},{key:'stockDateTtl',label:'总断货日期'},{key:'midA',label:'中转仓可用'},{key:'midT',label:'中转仓在途'},{key:'midR',label:'中转仓实际'},{key:'midTtl',label:'中转仓总库存'},{key:'totA',label:'全段可用'},{key:'totT',label:'全段在途'},{key:'ttl',label:'全段总库存'}];
     function invColOn(k){ return !(invColHide[invQ.dim]||[]).includes(k); }
     function invToggleCol(k,v){ const d=invQ.dim; const arr=new Set(invColHide[d]||[]); if(v) arr.delete(k); else arr.add(k); invColHide[d]=[...arr]; LS.set('erp2_inv_colhide',JSON.parse(JSON.stringify(invColHide))); }
+    // 变化类筛选：安全等级 / 价格 / 库存 / 日均销量
+    function invChgPass(r){
+      if(invQ2.safe==='变化' && !r.safeChg) return false;
+      if(invQ2.safe==='预警' && !r.safeBad) return false;
+      if(invQ2.price==='有降价' && !(r.drop>0)) return false;
+      if(invQ2.price==='降价恢复' && !(r.prevDrop>0 && r.drop===0)) return false;
+      if(invQ2.price==='价格变化' && !r.priceChg) return false;
+      if(invQ2.stock==='到货' && !r.arrived) return false;
+      if(invQ2.stock==='断货' && !r.oos) return false;
+      if(invQ2.stock==='库存上升' && !(r.osChg>0)) return false;
+      if(invQ2.stock==='库存下降' && !(r.osChg<0)) return false;
+      if(invQ2.daily==='销量上升' && !r.dailyUp) return false;
+      if(invQ2.daily==='销量下降' && !r.dailyDown) return false;
+      return true;
+    }
     const invCatOpts1=computed(()=>[...new Set(spuMasterRows.value.map(x=>String(x.cat1||'').trim()).filter(Boolean))]);
     const invCatOpts2=computed(()=>[...new Set(spuMasterRows.value.filter(x=>!invQ.cat1||x.cat1===invQ.cat1).map(x=>String(x.cat2||'').trim()).filter(Boolean))]);
     const invCatOpts3=computed(()=>[...new Set(spuMasterRows.value.filter(x=>(!invQ.cat1||x.cat1===invQ.cat1)&&(!invQ.cat2||x.cat2===invQ.cat2)).map(x=>String(x.cat3||'').trim()).filter(Boolean))]);
     const invQueryRows = computed(()=>{
       const agg=invAggCur.value; if(!agg) return [];
+      const prev=invAggPrev.value;
       const out=[];
       const passCat=c=>{ if(invQ.cat1 && c.cat1!==invQ.cat1) return false; if(invQ.cat2 && c.cat2!==invQ.cat2) return false; if(invQ.cat3 && c.cat3!==invQ.cat3) return false; return true; };
-      if(invQ.dim==='sku'){
-        for(const a of agg.values()){
-          if(invQ.country && !a.ct[invQ.country]) continue;
-          const spu=invSpuOf(a.sku), c=spuCatMap.value[spu]||{cat1:'',cat2:'',cat3:'',ptype:''};
-          if(!passCat(c)) continue;
-          if(invQ.q && a.sku.indexOf(invQ.q)<0 && a.name.indexOf(invQ.q)<0) continue;
-          out.push(mkInvRow(a.sku,a.name,String(spu),c,invQ.country?a.ct[invQ.country]:null,a));
-        }
-      }else{
-        const g={};
-        for(const a of agg.values()){
-          if(invQ.country && !a.ct[invQ.country]) continue;
-          const spu=invSpuOf(a.sku), c=spuCatMap.value[spu]||{cat1:'',cat2:'',cat3:'',ptype:''};
-          if(!passCat(c)) continue;
-          const nm=a.name||''; if(invQ.q && String(spu).indexOf(invQ.q)<0 && nm.indexOf(invQ.q)<0) continue;
-          const src=invQ.country?a.ct[invQ.country]:null;
-          let o=g[spu]; if(!o){ o=g[spu]={key:String(spu),name:'',spu:String(spu),cat1:c.cat1,cat2:c.cat2,cat3:c.cat3,ptype:c.ptype,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,skus:0}; }
-          o.osA+=src?src.a:a.osA; o.osR+=src?src.r:a.osR; o.osT+=src?src.t:a.osT;
-          o.midA+=a.midA; o.midT+=a.midT; o.midR+=a.midR; o.daily+=a.daily; o.skus++;
-          if(!o.name && nm) o.name=nm;
-        }
-        for(const k in g){ finInv(g[k]); out.push(g[k]); }
+      for(const a of agg.values()){
+        if(invQ.country && !a.ct[invQ.country]) continue;
+        const spu=invSpuOf(a.sku), c=spuCatMap.value[spu]||{cat1:'',cat2:'',cat3:'',ptype:''};
+        if(!passCat(c)) continue;
+        if(invQ.q && a.sku.indexOf(invQ.q)<0 && a.name.indexOf(invQ.q)<0 && String(spu).indexOf(invQ.q)<0) continue;
+        const r=mkInvRow(a.sku,a.name,String(spu),c,invQ.country?a.ct[invQ.country]:null,a,prev?prev.get(a.sku):null);
+        if(!invChgPass(r)) continue;
+        out.push(r);
       }
-      return out.sort((x,y)=>y.ttl-x.ttl);
+      if(invQ.dim==='sku') return out.sort((x,y)=>y.ttl-x.ttl);
+      const g={};
+      for(const r of out){
+        const k=r.spu||'未映射'; let o=g[k];
+        if(!o){ o=g[k]={key:k,name:r.name,spu:k,cat1:r.cat1,cat2:r.cat2,cat3:r.cat3,ptype:r.ptype,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,skus:0,drop:0,prevDrop:0,prevOsA:0,prevDaily:0,safe:r.safe,prevSafe:r.prevSafe,safeChg:false,safeBad:false,priceChg:false,pricePct:0,osChg:0,arrived:false,oos:false,dailyUp:false,dailyDown:false,plFlag:false,plPrice:'',plSt:'',osFlag:false,osTail:''}; }
+        o.osA+=r.osA;o.osR+=r.osR;o.osT+=r.osT;o.midA+=r.midA;o.midT+=r.midT;o.midR+=r.midR;o.daily+=r.daily;o.skus++;
+        if(r.drop>0)o.drop=r.drop; if(r.prevDrop>0)o.prevDrop=r.prevDrop;
+        o.prevOsA+=r.prevOsA; o.prevDaily+=r.prevDaily;
+        o.safeChg=o.safeChg||r.safeChg; o.safeBad=o.safeBad||r.safeBad; o.priceChg=o.priceChg||r.priceChg;
+        o.osChg+=r.osChg; o.arrived=o.arrived||r.arrived; o.oos=o.oos||r.oos;
+        o.dailyUp=o.dailyUp||r.dailyUp; o.dailyDown=o.dailyDown||r.dailyDown;
+        o.plFlag=o.plFlag||r.plFlag; o.osFlag=o.osFlag||r.osFlag;
+        if(!o.name && r.name) o.name=r.name;
+      }
+      const arr=Object.values(g);
+      for(const o of arr){ o.pricePct=o.prevDrop>0?((o.drop-o.prevDrop)/o.prevDrop*100):(o.drop>0?-100:0); finInv(o); }
+      return arr.sort((x,y)=>y.ttl-x.ttl);
     });
-    function mkInvRow(key,name,spu,c,ct,a){ const o={key,name,spu,cat1:c.cat1||'',cat2:c.cat2||'',cat3:c.cat3||'',ptype:c.ptype||'',osA:ct?ct.a:a.osA,osR:ct?ct.r:a.osR,osT:ct?ct.t:a.osT,midA:a.midA,midT:a.midT,midR:a.midR,daily:a.daily,skus:1}; finInv(o); return o; }
+    function mkInvRow(key,name,spu,c,ct,a,p){
+      const o={key,name,spu:spu?String(spu):'',cat1:c.cat1||'',cat2:c.cat2||'',cat3:c.cat3||'',ptype:c.ptype||'',
+        osA:ct?ct.a:a.osA,osR:ct?ct.r:a.osR,osT:ct?ct.t:a.osT,midA:a.midA,midT:a.midT,midR:a.midR,daily:a.daily,skus:1,
+        safe:String(a.safe||''),prevSafe:p?String(p.safe||''):'',
+        drop:+a.drop||0,prevDrop:p?+p.drop||0:0,
+        prevOsA:p?+p.osA||0:0,prevDaily:p?+p.daily||0:0};
+      o.safeChg=o.safe!==o.prevSafe; o.safeBad=!isSafeLevel(o.safe);
+      o.priceChg=o.drop!==o.prevDrop;
+      o.pricePct=o.prevDrop>0?((o.drop-o.prevDrop)/o.prevDrop*100):(o.drop>0?-100:0);
+      o.osChg=o.osA-o.prevOsA; o.dailyChg=o.daily-o.prevDaily;
+      o.arrived=!p||(p.osTtl<=0&&a.osTtl>0); o.oos=!!(p&&p.osTtl>0&&a.osTtl<=0);
+      o.dailyUp=!!(p&&a.daily>=2&&a.daily>=p.daily*1.5); o.dailyDown=!!(p&&p.daily>=2&&a.daily<=p.daily*0.5);
+      const pl=invPlMap.value[a.sku]; o.plFlag=!!pl; o.plPrice=pl?pl.price:''; o.plSt=pl?String(pl.st||''):'';
+      const os2=invOsMap.value[a.sku]; o.osFlag=!!os2; o.osTail=os2?os2.tail:'';
+      finInv(o); return o;
+    }
     const invQueryPaged = computed(()=>{ const f=invQueryRows.value; return f.slice((invPg.page-1)*invPg.size, invPg.page*invPg.size); });
-    const invQueryTotals = computed(()=>{ const s={osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,n:0};
-      for(const x of invQueryRows.value){ s.osA+=x.osA;s.osR+=x.osR;s.osT+=x.osT;s.midA+=x.midA;s.midT+=x.midT;s.midR+=x.midR;s.daily+=x.daily;s.n++; }
-      s.osTtl=s.osA+s.osT; s.midTtl=s.midA+s.midT; s.ttl=s.osTtl+s.midTtl; return s; });
+    const invQueryTotals = computed(()=>{ const s={osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,prevOsA:0,prevDaily:0,n:0};
+      for(const x of invQueryRows.value){ s.osA+=x.osA;s.osR+=x.osR;s.osT+=x.osT;s.midA+=x.midA;s.midT+=x.midT;s.midR+=x.midR;s.daily+=x.daily;s.prevOsA+=x.prevOsA;s.prevDaily+=x.prevDaily;s.n++; }
+      s.osTtl=s.osA+s.osT; s.midTtl=s.midA+s.midT; s.ttl=s.osTtl+s.midTtl; s.totA=s.osA+s.midA; s.totT=s.osT+s.midT; return s; });
+    // ===== 库存查询合计行（表格第二行固定，随筛选联动）=====
+    function invQuerySummary({columns}){
+      const t=invQueryTotals.value;
+      t.daysA=t.daily>0?+(t.osA/t.daily).toFixed(1):0; t.daysT=t.daily>0?+(t.osT/t.daily).toFixed(1):0; t.daysTtl=t.daily>0?+(t.osTtl/t.daily).toFixed(1):0;
+      const v={ key:'合计（'+fmtN(t.n)+' 行）', name:'', spu:'', cat1:'', cat2:'', cat3:'',
+        safe:'', prevSafe:'', drop:'', prevDrop:'', plFlag:'', plPrice:'', osFlag:'', osTail:'',
+        osA:fmtN(t.osA), prevOsA:fmtN(t.prevOsA), osChg:(t.osA-t.prevOsA>0?'+':'')+fmtN(t.osA-t.prevOsA),
+        osR:fmtN(t.osR), osT:fmtN(t.osT), osTtl:fmtN(t.osTtl),
+        daily:fmtN(t.daily), prevDaily:fmtN(t.prevDaily),
+        daysA:t.daily>0?t.daysA:'∞', daysT:t.daily>0?t.daysT:'∞', daysTtl:t.daily>0?t.daysTtl:'∞',
+        stockDate:'', stockDateT:'', stockDateTtl:'',
+        midA:fmtN(t.midA), midT:fmtN(t.midT), midR:fmtN(t.midR), midTtl:fmtN(t.midTtl),
+        totA:fmtN(t.totA), totT:fmtN(t.totT), ttl:fmtN(t.ttl) };
+      return columns.map((c)=>{ const pr=c.property; return v[pr]!==undefined?v[pr]:''; });
+    }
     function invSummary(p){ const a=invQueryRows.value; const s={key:'合计',name:'',spu:'',cat1:'',cat2:'',cat3:'',ptype:'',osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,skus:0};
       for(const x of a){ s.osA+=x.osA;s.osR+=x.osR;s.osT+=x.osT;s.midA+=x.midA;s.midT+=x.midT;s.midR+=x.midR;s.daily+=x.daily;s.skus+=x.skus||1; }
       finInv(s); return [s]; }
@@ -1446,7 +1655,7 @@ const app = createApp({
         const p=prev?prev.get(sku):null;
         const spu=invSpuOf(sku), c=spuCatMap.value[spu]||{cat1:'',cat2:'',cat3:''};
         const base={sku,name:a.name,spu:String(spu),cat1:c.cat1||'',cat2:c.cat2||'',cat3:c.cat3||'',country:(a.countries||[]).join('、'),daily:a.daily,prevDaily:p?p.daily:0};
-        if(a.safe && a.safe!==(p?String(p.safe||''):'') && /侵权|违规/.test(a.safe)) push(base,'侵权违规','高',(p?String(p.safe||'空'):'新上')+' → '+a.safe,'立即下架核查');
+        if(!isSafeLevel(a.safe) && a.safe!==(p?String(p.safe||''):'')) push(base,'侵权违规','高',(p?String(p.safe||'空'):'新上')+' → '+(a.safe||'空'),'立即下架核查');
         if(a.drop>0 && (!p || +p.drop!==a.drop)) push(base,'降价','中','降价 $'+a.drop+(p&&+p.drop?'（上期 $'+p.drop+'）':'（上期无降价）'),'可降价推广');
         if(p && +p.drop>0 && a.drop===0) push(base,'降价恢复','中','上期降价 $'+p.drop+'，本期已恢复原价','价格回调');
         if(!p || (p.osTtl<=0 && a.osTtl>0)) push(base,'到货','高',(p?'海外仓总库存 0→'+a.osTtl:'新记录，海外仓总库存 '+a.osTtl),'已到货，抓紧推广');
@@ -1467,9 +1676,24 @@ const app = createApp({
       if(invAlertQ.value){ const q=invAlertQ.value; d=d.filter(x=>x.sku.indexOf(q)>=0||x.name.indexOf(q)>=0||String(x.spu).indexOf(q)>=0); }
       return d; });
     const invAlertSummary = computed(()=>{ const m={}; for(const x of invAlertRows.value) m[x.type]=(m[x.type]||0)+1; return m; });
+    // 库存查询顶部卡片：与库存查询的分类/国家/搜索筛选联动
+    const invAlertRowsQ = computed(()=>{
+      const passCat=c=>{ if(invQ.cat1 && c.cat1!==invQ.cat1) return false; if(invQ.cat2 && c.cat2!==invQ.cat2) return false; if(invQ.cat3 && c.cat3!==invQ.cat3) return false; return true; };
+      return invAlertRows.value.filter(x=>{
+        const spu=String(x.spu); const c=spuCatMap.value[spu]||{cat1:'',cat2:'',cat3:''};
+        if(!passCat(c)) return false;
+        if(invQ.country && !(x.country||'').split('、').includes(invQ.country)) return false;
+        if(invQ.q && x.sku.indexOf(invQ.q)<0 && x.name.indexOf(invQ.q)<0 && spu.indexOf(invQ.q)<0) return false;
+        return true;
+      });
+    });
+    const invAlertSummaryQ = computed(()=>{ const m={}; for(const x of invAlertRowsQ.value) m[x.type]=(m[x.type]||0)+1; return m; });
+    const INV_Q2_MAP={'侵权违规':{safe:'预警'},'降价':{price:'有降价'},'降价恢复':{price:'降价恢复'},'到货':{stock:'到货'},'断货':{stock:'断货'},'销量上升':{daily:'销量上升'},'销量下降':{daily:'销量下降'}};
+    function setInvQ2(t){ invQ2.safe='';invQ2.price='';invQ2.stock='';invQ2.daily=''; const m=INV_Q2_MAP[t]; if(m) Object.assign(invQ2,m); }
     function exportInvAlerts(){ downloadSheet('库存预警导出.xlsx','库存预警',[['SKU','产品名称','SPU','类型','级别','说明','建议','本期日均销量','上期日均销量','涉及国家'],...invAlertFiltered.value.map(x=>[x.sku,x.name,x.spu,x.type,x.level,x.text,x.sug,x.daily,x.prevDaily,x.country])]); }
     function exportInvQuery(){ const isSku=invQ.dim==='sku';
-      downloadSheet('库存查询导出.xlsx','库存查询',[[isSku?'SKU':'SPU','产品名称','一级分类','二级分类','三级分类','产品类型','海外仓可用','海外仓实际','海外仓在途','海外仓总库存','中转仓可用','中转仓在途','中转仓实际','中转仓总库存','总库存','日均销量','在库可售天数','在途可售天数','总可售天数','预计断货日期','SKU数'],...invQueryRows.value.map(x=>[x.key,x.name,x.cat1,x.cat2,x.cat3,x.ptype,x.osA,x.osR,x.osT,x.osTtl,x.midA,x.midT,x.midR,x.midTtl,x.ttl,x.daily,x.daysA,x.daysT,x.daysTtl,x.stockDate,x.skus||1])]); }
+      const H=[isSku?'SKU':'SPU','产品名称','一级分类','二级分类','三级分类','产品类型','安全等级(本期)','安全等级(上期)','价格(本期)','价格(上期)','是否限价','限价价格','是否超尺寸','尾程费用$','海外仓可用','上期海外仓可用','库存变化','海外仓实际','海外仓在途','海外仓总库存','日均销量(本期)','日均销量(上期)','在库可售天数','在途可售天数','总可售天数','在库断货日期','在途断货日期','总断货日期','中转仓可用','中转仓在途','中转仓实际','中转仓总库存','全段可用','全段在途','全段总库存','SKU数'];
+      downloadSheet('库存查询导出.xlsx','库存查询',[H,...invQueryRows.value.map(x=>[x.key,x.name,x.cat1,x.cat2,x.cat3,x.ptype,x.safe,x.prevSafe,x.drop,x.prevDrop,x.plFlag?'是':'否',x.plPrice,x.osFlag?'是':'否',x.osTail,x.osA,x.prevOsA,x.osChg,x.osR,x.osT,x.osTtl,x.daily,x.prevDaily,x.daysA,x.daysT,x.daysTtl,x.stockDate,x.stockDateT,x.stockDateTtl,x.midA,x.midT,x.midR,x.midTtl,x.totA,x.totT,x.ttl,x.skus||1])]); }
     // ===== 库存总览（管理员） =====
     const invDashCountry=ref(''), invDashPtype=ref(''), invDashCat1=ref(''), invDashCat2=ref('');
     const invCatOpts2d=computed(()=>[...new Set(spuMasterRows.value.filter(x=>!invDashCat1.value||x.cat1===invDashCat1.value).map(x=>String(x.cat2||'').trim()).filter(Boolean))]);
@@ -1489,27 +1713,37 @@ const app = createApp({
     });
     const invCountryAgg = computed(()=>{
       const m={};
-      for(const {a} of invDashSkus.value){
-        for(const c in a.ct){ const t=a.ct[c]; if(!m[c]) m[c]={country:c,osA:0,osR:0,osT:0,daily:0}; m[c].osA+=t.a; m[c].osR+=t.r; m[c].osT+=t.t; }
-        const mc=a.mainCountry; if(mc && m[mc]) m[mc].daily+=a.daily; else if(!mc) { /* 无海外库存的SKU日均销量归入全部 */ }
+      for(const {a,spu} of invDashSkus.value){
+        for(const c in a.ct){ const t=a.ct[c]; const act=(t.a>0||t.r>0||t.t>0);
+          if(!m[c]) m[c]={country:c,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,spus:new Set(),skuN:0};
+          const r=m[c]; r.osA+=t.a; r.osR+=t.r; r.osT+=t.t;
+          r.midA+=t.mA||0; r.midT+=t.mT||0; r.midR+=t.mR||0;
+          if(act){ r.skuN++; if(spu) r.spus.add(String(spu)); }
+        }
+        const mc=a.mainCountry; if(mc && m[mc]) m[mc].daily+=a.daily;
       }
-      const rows=Object.values(m).map(r=>{ r.midA=0;r.midT=0;r.midR=0; finInv(r); return r; }).sort((x,y)=>y.osTtl-x.osTtl);
-      const all={country:'全部',osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,skuN:invDashSkus.value.length};
+      const rows=Object.values(m).map(r=>{ r.spuN=r.spus.size; delete r.spus; finInv(r); return r; }).sort((x,y)=>y.osTtl-x.osTtl);
+      const all={country:'全部',osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,skuN:invDashSkus.value.length,spuN:0,spus:new Set()};
       for(const r of rows){ all.osA+=r.osA; all.osR+=r.osR; all.osT+=r.osT; }
-      for(const {a} of invDashSkus.value){ all.midA+=a.midA; all.midT+=a.midT; all.midR+=a.midR; all.daily+=a.daily; }
-      finInv(all);
+      for(const {a,spu} of invDashSkus.value){ all.midA+=a.midA; all.midT+=a.midT; all.midR+=a.midR; all.daily+=a.daily; if(spu) all.spus.add(String(spu)); }
+      all.spuN=all.spus.size; delete all.spus; finInv(all);
       return {all, rows};
     });
+    const invCountryRowsDisp = computed(()=>{ const ca=invCountryAgg.value; if(!ca) return []; return [Object.assign({isSum:true},ca.all)].concat(ca.rows); });
     const invCatAgg = computed(()=>{
       const g={};
       const lvl = invDashCat2.value? 'cat3' : invDashCat1.value? 'cat2' : 'cat1';
       for(const {a,c} of invDashSkus.value){
         const cat=String(c[lvl]||'').trim()||'未分类';
         let o=g[cat]; if(!o){ o=g[cat]={cat,spus:new Set(),skuN:0,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0}; }
-        o.spus.add(a.sku); o.skuN++; o.osA+=a.osA;o.osR+=a.osR;o.osT+=a.osT;o.midA+=a.midA;o.midT+=a.midT;o.midR+=a.midR;o.daily+=a.daily;
+        const sp=String(invSpuOf(a.sku)); if(sp) o.spus.add(sp);
+        o.skuN++; o.osA+=a.osA;o.osR+=a.osR;o.osT+=a.osT;o.midA+=a.midA;o.midT+=a.midT;o.midR+=a.midR;o.daily+=a.daily;
       }
       return Object.values(g).map(o=>{ o.spuN=o.spus.size; delete o.spus; finInv(o); return o; }).sort((x,y)=>y.ttl-x.ttl);
     });
+    const invCatRowsDisp = computed(()=>{ const a=invCatAgg.value; if(!a||!a.length) return []; const s={isSum:true,cat:'合计',spuN:0,skuN:0,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0};
+      for(const r of a){ s.spuN+=r.spuN; s.skuN+=r.skuN; s.osA+=r.osA; s.osR+=r.osR; s.osT+=r.osT; s.midA+=r.midA; s.midT+=r.midT; s.midR+=r.midR; s.daily+=r.daily; }
+      finInv(s); return [s].concat(a); });
     // 团队维度：广告数据里实际上架的SKU（按人员/按店铺），关联本期库存
     const invTeamAgg = computed(()=>{
       const cur=invAggCur.value; if(!cur) return [];
@@ -1535,6 +1769,10 @@ const app = createApp({
       }
       return out.sort((x,y)=>y.osTtl-x.osTtl);
     });
+    const invTeamRowsDisp = computed(()=>{ const a=invTeamAgg.value; if(!a||!a.length) return []; const s={isSum:true,name:'合计',spuN:0,skuN:0,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0};
+      for(const r of a){ s.spuN+=r.spuN; s.skuN+=r.skuN; s.osA+=r.osA; s.osR+=r.osR; s.osT+=r.osT; s.midA+=r.midA; s.midT+=r.midT; s.midR+=r.midR; s.daily+=r.daily; }
+      finInv(s); return [s].concat(a); });
+    function invSumClass(r){ return r.row.isSum?'sum-row':''; }
     function drawInvCharts(){
       try{
         if(page.value!=='inv-dash') return;
@@ -1571,8 +1809,8 @@ const app = createApp({
     function clearInvOsRows(){ invOsRows.value=[]; maintPg.os=1; saveInvOsRows(false); ElementPlus.ElMessage.info('已清空超尺寸SKU'); }
     function exportInvOsTemplate(){ downloadSheet('超尺寸SKU导入模板.xlsx','超尺寸SKU',[['产品SKU/SKU','自定义编号','产品名称','重量(KG)','长(CM)','宽(CM)','高(CM)','重量(LB)','长(INCH)','宽(INCH)','高(INCH)','预计托盘长宽高INCH','托盘重量LB','预估尾程费用(USD)']]); }
     function exportInvOsRows(){ const H=['sku','cno','name','wkg','lcm','wcm','hcm','wlb','lin','win','hin','pallet','plb','tailusd']; const L=['产品SKU/SKU','自定义编号','产品名称','重量(KG)','长(CM)','宽(CM)','高(CM)','重量(LB)','长(INCH)','宽(INCH)','高(INCH)','预计托盘长宽高INCH','托盘重量LB','预估尾程费用(USD)','状态']; downloadSheet('超尺寸SKU导出.xlsx','超尺寸SKU',[L,...invOsRows.value.map(x=>[...H.map(k=>x[k]||''),x.status||''])]); }
-    function saveInvPlRows(msg=true){ invPlRows.value=dedupeBy(invPlRows.value.map(x=>{ const o={}; for(const k of ['sku','name','platform','ccy','price','effdate','st','creator','auditor']) o[k]=String(x[k]??'').trim(); o.status=x.status||'已保存'; return o; }),x=>x.sku+'|'+(x.platform||'')).filter(x=>x.sku); LS.set('erp2_inv_pricelimit',invPlRows.value); schedulePublish(false); if(msg) ElementPlus.ElMessage.success('SKU限价已保存并生效'); }
-    function importInvPlRows(list,mode){ const incoming=list.map(x=>{ const o={}; for(const k of ['sku','name','platform','ccy','price','effdate','st','creator','auditor']) o[k]=String(x[k]??'').trim(); o.status='导入成功'; return o; }).filter(x=>x.sku); if(mode==='replace') invPlRows.value=incoming; else invPlRows.value=invPlRows.value.concat(incoming); maintPg.pl=1; saveInvPlRows(false); ElementPlus.ElMessage.success('SKU限价导入完成：当前 '+invPlRows.value.length+' 条'); }
+    function saveInvPlRows(msg=true){ invPlRows.value=dedupeBy(invPlRows.value.map(x=>{ const o={}; for(const k of ['sku','name','platform','ccy','price','effdate','st','creator','auditor']) o[k]=String(x[k]??'').trim(); o.effdate=xdate(x.effdate); o.status=x.status||'已保存'; return o; }),x=>x.sku+'|'+(x.platform||'')).filter(x=>x.sku); LS.set('erp2_inv_pricelimit',invPlRows.value); schedulePublish(false); if(msg) ElementPlus.ElMessage.success('SKU限价已保存并生效'); }
+    function importInvPlRows(list,mode){ const incoming=list.map(x=>{ const o={}; for(const k of ['sku','name','platform','ccy','price','effdate','st','creator','auditor']) o[k]=String(x[k]??'').trim(); o.effdate=xdate(x.effdate); o.status='导入成功'; return o; }).filter(x=>x.sku); if(mode==='replace') invPlRows.value=incoming; else invPlRows.value=invPlRows.value.concat(incoming); maintPg.pl=1; saveInvPlRows(false); ElementPlus.ElMessage.success('SKU限价导入完成：当前 '+invPlRows.value.length+' 条'); }
     function importInvPlText(){ const a=parseLines(invPlText.value,3).map(x=>({sku:x[0]||'',platform:x[1]||'',price:x[2]||''})).filter(x=>x.sku); if(!a.length) return ElementPlus.ElMessage.warning('每行格式：SKU,限价平台,限价价格'); importInvPlRows(a,invPlMode.value); invPlText.value=''; }
     function delInvPlRow(row){ invPlRows.value=invPlRows.value.filter(x=>x!==row); saveInvPlRows(false); }
     function clearInvPlRows(){ invPlRows.value=[]; maintPg.pl=1; saveInvPlRows(false); ElementPlus.ElMessage.info('已清空SKU限价'); }
@@ -2474,7 +2712,7 @@ const app = createApp({
         if(type==='spu-master') importSpuMasterRows(arr.map(o=>({cat1:gv(o,'一级分类','类目1','Cat1'),cat2:gv(o,'二级分类','类目2','Cat2'),cat3:gv(o,'三级分类','类目3','Cat3'),spu:gv(o,'公司SPU','SPU','spu'),pstatus:gv(o,'产品状态','状态','Status'),ptype:gv(o,'产品类型','大件类型','ptype')})),spuMasterImportMode.value);
         if(type==='wh-map') importInvWhRows(arr.map(o=>({country:gv(o,'国家','国家/地区','Country'),wh:gv(o,'仓库名称','仓库','Warehouse')})),invWhMode.value);
         if(type==='oversize') importInvOsRows(arr.map(o=>({sku:gv(o,'产品SKU/SKU','sku','SKU'),cno:gv(o,'自定义编号/Customer','自定义编号'),name:gv(o,'产品名称/ProductTit','产品名称','品名'),wkg:gv(o,'重量(KG)/Weight','重量KG'),lcm:gv(o,'长(CM)/Length','长CM'),wcm:gv(o,'宽(CM)/Width','宽CM'),hcm:gv(o,'高(CM)/Height','高CM'),wlb:gv(o,'重量(LB)/Weight','重量LB'),lin:gv(o,'长(INCH)/Length','长IN'),win:gv(o,'宽(INCH)/Width','宽IN'),hin:gv(o,'高(INCH)/Height','高IN'),pallet:gv(o,'预计托盘长宽高INCH','预计托盘'),plb:gv(o,'托盘重量LB','托盘重量'),tailusd:gv(o,'预估尾程费用（USD)','预估尾程费用','尾程费用')})),invOsMode.value);
-        if(type==='pricelimit') importInvPlRows(arr.map(o=>({sku:gv(o,'sku','SKU'),name:gv(o,'中文标题','产品名称','品名'),platform:gv(o,'限价平台','平台'),ccy:gv(o,'币种','货币'),price:gv(o,'限价价格','价格'),effdate:gv(o,'生效日期','生效日期'),st:gv(o,'启用状态','状态'),creator:gv(o,'创建人','创建人'),auditor:gv(o,'审核人','审核人')})),invPlMode.value);
+        if(type==='pricelimit') importInvPlRows(arr.map(o=>({sku:gv(o,'sku','SKU'),name:gv(o,'中文标题','产品名称','品名'),platform:gv(o,'限价平台','平台'),ccy:gv(o,'币种','货币'),price:gv(o,'限价价格','价格'),effdate:xdate(gv(o,'生效日期','生效日期')),st:gv(o,'启用状态','状态'),creator:gv(o,'创建人','创建人'),auditor:gv(o,'审核人','审核人')})),invPlMode.value);
       }catch(err){ ElementPlus.ElMessage.error('文件解析失败：'+err.message); }
       maintImporting.value=false; e.target.value='';
     }
@@ -2757,7 +2995,7 @@ const app = createApp({
       selectedRows,batchVisible,batchForm,onSelectRows,openBatchAct,saveBatchAction,
       actVisible,actRow,actForm,actOf,openAct,saveAction,recordList,dimLabel,
       onFile,importPaste,pasteText,importing,clearData,checkDate,checkRes,newUser,addUser,delUser,resetPass,importMode,delRange,delRowsRange,pg,pagedRows,computing,
-      me,allOwners,scopeHint,setScope,toggleViewOwner,pub,pubStatus,accountCloudOk,savePubCfg,publishAll,manualPublish,cloudSyncMsg,
+      me,isAdmin,allOwners,scopeHint,setScope,toggleViewOwner,pub,pubStatus,accountCloudOk,savePubCfg,publishAll,manualPublish,cloudSyncMsg,
       storeRows,skuMapRows,storeSite,storeImportText,skuMapImportText,storeImportMode,skuMapImportMode,maintImporting,maintPg,pagedSpuMasterRows,pagedProdRows,pagedSkuMapRows,pagedStoreRows,
       prodRows,prodImportText,prodImportMode,prodName,prodNames,saveProdRows,importProdRows,importProdText,delProdRow,clearProdRows,exportProdTemplate,exportProdRows,
       spuMasterRows,spuMasterImportText,spuMasterImportMode,saveSpuMasterRows,importSpuMasterRows,importSpuMasterText,delSpuMasterRow,clearSpuMasterRows,exportSpuMasterTemplate,exportSpuMasterRows,
@@ -2768,7 +3006,7 @@ const app = createApp({
       invOsRows,invOsText,invOsMode,saveInvOsRows,importInvOsRows,importInvOsText,delInvOsRow,clearInvOsRows,exportInvOsTemplate,exportInvOsRows,pagedInvOsRows,
       invPlRows,invPlText,invPlMode,saveInvPlRows,importInvPlRows,importInvPlText,delInvPlRow,clearInvPlRows,exportInvPlTemplate,exportInvPlRows,pagedInvPlRows,
       whCountry,invCountries,invPeriods,invCur,invPrevD,invImporting,onInvFile,delInvPeriod,ensureInvLoaded,
-      invQ,invPg,INV_COLS,invColOn,invToggleCol,invCatOpts1,invCatOpts2,invCatOpts3,invCatOpts2d,invQueryRows,invQueryPaged,invQueryTotals,exportInvQuery,
+      invQ,invQ2,invPg,INV_COLS,invColOn,invToggleCol,invCatOpts1,invCatOpts2,invCatOpts3,invCatOpts2d,invQueryRows,invQueryPaged,invQueryTotals,invQuerySummary,exportInvQuery,invAlertRowsQ,invAlertSummaryQ,setInvQ2,invCountryRowsDisp,invCatRowsDisp,invTeamRowsDisp,invSumClass,
       invAlertType,invAlertCountry,invAlertQ,INV_ALERT_TYPES,invAlertRows,invAlertFiltered,invAlertSummary,exportInvAlerts,
       invDashCountry,invDashPtype,invDashCat1,invDashCat2,invTeamDim,invCountryAgg,invCatAgg,invTeamAgg,dashTrendSel,dashTrendType,saveDashTrendSel,dimChartType,saveDimChartType };
   }
