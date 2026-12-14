@@ -148,7 +148,7 @@
   <!-- 主布局 -->
   <div v-else class="layout">
     <div class="sidebar">
-      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.14</span></div>
+      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.16</span></div>
       <div class="menu">
         <div v-for="g in menus" :key="g.key" class="menu-group" :class="{open: openGroups[g.key] !== false}">
           <div class="menu-group-title" @click="openGroups[g.key] = openGroups[g.key] === false"><span class="dot"></span>{{g.name}}<span class="arrow">▶</span></div>
@@ -311,6 +311,7 @@
           <div class="prow"><label>有点击无转化阈值（次）</label><input type="number" v-model.number="P.clickK"><input type="number" v-model.number="P.clickN"></div>
           <div class="prow"><label>有曝光无点击阈值（曝光量）</label><input type="number" v-model.number="P.impK"><input type="number" v-model.number="P.impN"></div>
           <div class="prow"><label>转化率CVR目标</label><input type="number" step="0.01" v-model.number="P.cvrK"><input type="number" step="0.01" v-model.number="P.cvrN"></div>
+          <div class="hint" style="margin-top:2px;line-height:1.6">比例类参数一律按小数填写：0.01=1%，0.3=30%。CVR低于目标值才预警「转化率偏低」。</div>
           <div class="prow"><label>CPA倍数（×客单价）</label><input type="number" step="0.5" v-model.number="P.cpaMulK"><input type="number" step="0.5" v-model.number="P.cpaMulN"></div>
           <div class="hint" style="margin-top:10px;line-height:1.8">优先级：重点品未投放 → 长期无花费 → 无曝光 → 有曝光无点击 → 高花费无转化 → 有点击无转化 → <b>转化率偏低</b> → ACOS飙升 → ACOS偏高 → CPA偏高。<br>转化率偏低时，系统建议先优化listing（图片、标题、价格、评论），再调整广告。</div>
           <el-button type="primary" style="margin-top:14px" @click="saveParams">保存参数</el-button>
@@ -990,8 +991,16 @@
             <el-option label="销量上升" value="销量上升"></el-option>
             <el-option label="销量下降" value="销量下降"></el-option>
           </el-select>
+          <el-select v-model="invQ2.plFlag" placeholder="是否限价" clearable style="width:105px">
+            <el-option label="是" value="是"></el-option>
+            <el-option label="否" value="否"></el-option>
+          </el-select>
+          <el-select v-model="invQ2.osFlag" placeholder="是否超尺寸" clearable style="width:115px">
+            <el-option label="是" value="是"></el-option>
+            <el-option label="否" value="否"></el-option>
+          </el-select>
           <el-input v-model="invQ.q" placeholder="搜SPU/SKU/产品名称" clearable style="width:160px"></el-input>
-          <el-button size="small" @click="invQ.country='';invQ.cat1='';invQ.cat2='';invQ.cat3='';invQ.q='';invQ2.safe='';invQ2.safeLevels=[];invQ2.safeInvert=false;invQ2.safeChg='';invQ2.price='';invQ2.stock='';invQ2.daily=''">重置</el-button>
+          <el-button size="small" @click="invQ.country='';invQ.cat1='';invQ.cat2='';invQ.cat3='';invQ.q='';invQ2.safe='';invQ2.safeLevels=[];invQ2.safeInvert=false;invQ2.safeChg='';invQ2.price='';invQ2.stock='';invQ2.daily='';invQ2.plFlag='';invQ2.osFlag=''">重置</el-button>
           <el-button type="primary" plain size="small" @click="exportInvQuery">导出Excel</el-button>
           <el-popover placement="bottom-end" width="200" trigger="click">
             <template #reference><el-button size="small">自定义列</el-button></template>
@@ -1025,6 +1034,7 @@
               <el-table-column prop="osFlag" label="是否" width="76" sortable><template #default="s"><el-tag v-if="s.row.osFlag" size="small" effect="plain">超尺寸</el-tag><span v-else>-</span></template></el-table-column>
               <el-table-column prop="osTail" label="尾程$" width="82" align="right"><template #default="s"><span class="num">{{s.row.osFlag?s.row.osTail:'-'}}</span></template></el-table-column>
             </el-table-column>
+            <el-table-column v-if="invColOn('cost')" prop="cost" label="采购成本(¥)" width="100" align="right" sortable><template #default="s"><span class="num">{{s.row.cost>0?fmtN(s.row.cost):'-'}}</span></template></el-table-column>
             <el-table-column label="海外仓">
               <el-table-column v-if="invColOn('osA')" prop="osA" label="可用" width="88" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.osA)}}</span></template></el-table-column>
               <el-table-column v-if="invColOn('prevOsA')" prop="prevOsA" label="上期可用" width="88" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.prevOsA)}}</span></template></el-table-column>
@@ -1513,7 +1523,8 @@ const app = createApp({
             wh, country:whm[wh]||'未映射',
             midA:num(gv(o,'中转仓可用库存')), midT:num(gv(o,'中转仓在途库存')), midR:num(gv(o,'中转仓实际库存')),
             osA:num(gv(o,'可用库存','海外仓可用库存')), osR:num(gv(o,'实际库存','海外仓实际库存')), osT:num(gv(o,'在途库存','海外仓在途库存')),
-            daily:num(gv(o,'日均销量','日销量')) };
+            daily:num(gv(o,'日均销量','日销量')),
+            cost:num(gv(o,'仓库加权价')) };
         }).filter(Boolean);
         if(!rowsN.length){ ElementPlus.ElMessage.warning('未解析到数据行'); return; }
         await idb.set('inv_'+d, rowsN);
@@ -1541,15 +1552,16 @@ const app = createApp({
         const country=String(whCountry.value[wh]||r.country||'未映射').trim()||'未映射';
         const k=sku+'\u0001'+wh;
         let w=byWh.get(k);
-        if(!w){ w=byWh.set(k,{sku,wh,country,name:String(r.name||'').trim(),safe:String(r.safe||'').trim(),drop:+r.drop||0,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0}).get(k); }
+        if(!w){ w=byWh.set(k,{sku,wh,country,name:String(r.name||'').trim(),safe:String(r.safe||'').trim(),drop:+r.drop||0,cost:+r.cost||0,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0}).get(k); }
+        if(!w.cost&&+r.cost)w.cost=+r.cost;
         w.osA+=+r.osA||0; w.osR+=+r.osR||0; w.osT+=+r.osT||0;
         w.midA+=+r.midA||0; w.midT+=+r.midT||0; w.midR+=+r.midR||0; w.daily+=+r.daily||0;
         if(!w.name&&r.name)w.name=String(r.name).trim(); if(!w.safe&&r.safe)w.safe=String(r.safe).trim(); if(!w.drop&&+r.drop)w.drop=+r.drop;
       }
       for(const w of byWh.values()){
         let a=bySku.get(w.sku);
-        if(!a){ a=bySku.set(w.sku,{sku:w.sku,name:w.name,safe:w.safe,drop:w.drop,daily:0,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,ct:{},whs:[]}).get(w.sku); }
-        if(!a.name&&w.name)a.name=w.name; if(!a.safe&&w.safe)a.safe=w.safe; if(!a.drop&&w.drop)a.drop=w.drop;
+        if(!a){ a=bySku.set(w.sku,{sku:w.sku,name:w.name,safe:w.safe,drop:w.drop,cost:0,daily:0,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,ct:{},whs:[]}).get(w.sku); }
+        if(!a.name&&w.name)a.name=w.name; if(!a.safe&&w.safe)a.safe=w.safe; if(!a.drop&&w.drop)a.drop=w.drop; if(!a.cost&&w.cost)a.cost=w.cost;
         a.whs.push(w); a.daily+=w.daily; a.midA+=w.midA; a.midT+=w.midT; a.midR+=w.midR;
         let ct=a.ct[w.country]; if(!ct)ct=a.ct[w.country]={a:0,r:0,t:0,mA:0,mT:0,mR:0,d:0};
         ct.a+=w.osA; ct.r+=w.osR; ct.t+=w.osT; ct.mA+=w.midA; ct.mT+=w.midT; ct.mR+=w.midR; ct.d+=w.daily;
@@ -1603,7 +1615,7 @@ const app = createApp({
     function invSpuOf(sku){ const s=String(sku||'').trim(); if(spuCatMap.value[s]) return s; return String(spuOf(s)||''); }
     // ===== 库存查询 =====
     const invQ = reactive({dim:'sku', country:'', cat1:'', cat2:'', cat3:'', q:''});
-    const invQ2 = reactive({safe:'', safeLevels:[], safeInvert:false, safeChg:'', price:'', stock:'', daily:''});
+    const invQ2 = reactive({safe:'', safeLevels:[], safeInvert:false, safeChg:'', price:'', stock:'', daily:'', plFlag:'', osFlag:''});
     const invPg = reactive({page:1, size:30});
     // 本期安全等级实际值选项（来自本期库存数据，含「空」），支持多选+反选
     const invSafeLevelOpts = computed(()=>{
@@ -1614,7 +1626,7 @@ const app = createApp({
     function onInvSafeLevelsChange(){ invQ2.safe=''; invPg.page=1; }
     function onInvSafeInvertChange(){ invQ2.safe=''; invPg.page=1; }
     const invColHide = reactive(LS.get('erp2_inv_colhide',null)||{sku:[],spu:[]});
-    const INV_COLS=[{key:'prevOsA',label:'上期海外仓可用'},{key:'osR',label:'海外仓实际'},{key:'osT',label:'海外仓在途'},{key:'osTtl',label:'海外仓总库存'},{key:'prevDaily',label:'上期日均销量'},{key:'daysA',label:'海外仓在库可售天数'},{key:'daysT',label:'海外仓在途可售天数'},{key:'daysTtl',label:'海外仓总可售天数'},{key:'stockDate',label:'海外仓在库断货日期'},{key:'stockDateT',label:'海外仓在途断货日期'},{key:'stockDateTtl',label:'海外仓总断货日期'},{key:'midA',label:'中转仓可用'},{key:'midT',label:'中转仓在途'},{key:'midR',label:'中转仓实际'},{key:'midTtl',label:'中转仓总库存'},{key:'totA',label:'全段可用'},{key:'totT',label:'全段在途'},{key:'ttl',label:'全段总库存'}];
+    const INV_COLS=[{key:'prevOsA',label:'上期海外仓可用'},{key:'osR',label:'海外仓实际'},{key:'osT',label:'海外仓在途'},{key:'osTtl',label:'海外仓总库存'},{key:'prevDaily',label:'上期日均销量'},{key:'daysA',label:'海外仓在库可售天数'},{key:'daysT',label:'海外仓在途可售天数'},{key:'daysTtl',label:'海外仓总可售天数'},{key:'stockDate',label:'海外仓在库断货日期'},{key:'stockDateT',label:'海外仓在途断货日期'},{key:'stockDateTtl',label:'海外仓总断货日期'},{key:'cost',label:'采购成本(¥)'},{key:'midA',label:'中转仓可用'},{key:'midT',label:'中转仓在途'},{key:'midR',label:'中转仓实际'},{key:'midTtl',label:'中转仓总库存'},{key:'totA',label:'全段可用'},{key:'totT',label:'全段在途'},{key:'ttl',label:'全段总库存'}];
     function invColOn(k){ return !(invColHide[invQ.dim]||[]).includes(k); }
     function invToggleCol(k,v){ const d=invQ.dim; const arr=new Set(invColHide[d]||[]); if(v) arr.delete(k); else arr.add(k); invColHide[d]=[...arr]; LS.set('erp2_inv_colhide',JSON.parse(JSON.stringify(invColHide))); }
     // 变化类筛选：安全等级 / 价格 / 库存 / 日均销量
@@ -1644,6 +1656,11 @@ const app = createApp({
       if(invQ2.stock==='库存有变动' && !(r.stockUp||r.stockDown)) return false;
       if(invQ2.daily==='销量上升' && !r.dailyUp) return false;
       if(invQ2.daily==='销量下降' && !r.dailyDown) return false;
+      // 是否限价 / 是否超尺寸
+      if(invQ2.plFlag==='是' && !r.plFlag) return false;
+      if(invQ2.plFlag==='否' && r.plFlag) return false;
+      if(invQ2.osFlag==='是' && !r.osFlag) return false;
+      if(invQ2.osFlag==='否' && r.osFlag) return false;
       return true;
     }
     const invCatOpts1=computed(()=>[...new Set(spuMasterRows.value.map(x=>String(x.cat1||'').trim()).filter(Boolean))]);
@@ -1667,8 +1684,8 @@ const app = createApp({
       const g={};
       for(const r of out){
         const k=r.spu||'未映射'; let o=g[k];
-        if(!o){ o=g[k]={key:k,name:r.name,spu:k,cat1:r.cat1,cat2:r.cat2,cat3:r.cat3,ptype:r.ptype,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,skus:0,drop:0,prevDrop:0,prevOsA:0,prevDaily:0,safe:r.safe,safeText:r.safeText,prevSafe:r.prevSafe,safeSets:[],safeChg:false,safeBad:false,priceChg:false,pricePct:0,osChg:0,dailyChg:0,isNew:true,safeSame:false,arrived:false,oos:false,stockUp:false,stockDown:false,dailyUp:false,dailyDown:false,plFlag:false,plPrice:'',plCcy:'',plSt:'',osFlag:false,osTail:''}; }
-        o.osA+=r.osA;o.osR+=r.osR;o.osT+=r.osT;o.midA+=r.midA;o.midT+=r.midT;o.midR+=r.midR;o.daily+=r.daily;o.skus++;
+        if(!o){ o=g[k]={key:k,name:r.name,spu:k,cat1:r.cat1,cat2:r.cat2,cat3:r.cat3,ptype:r.ptype,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,skus:0,drop:0,prevDrop:0,prevOsA:0,prevDaily:0,safe:r.safe,safeText:r.safeText,prevSafe:r.prevSafe,safeSets:[],safeChg:false,safeBad:false,priceChg:false,pricePct:0,osChg:0,dailyChg:0,isNew:true,safeSame:false,arrived:false,oos:false,stockUp:false,stockDown:false,dailyUp:false,dailyDown:false,plFlag:false,plPrice:'',plCcy:'',plSt:'',osFlag:false,osTail:'',cost:0}; }
+        o.osA+=r.osA;o.osR+=r.osR;o.osT+=r.osT;o.midA+=r.midA;o.midT+=r.midT;o.midR+=r.midR;o.daily+=r.daily;o.skus++;o.cost+=r.cost||0;
         if(r.drop>0)o.drop=r.drop; if(r.prevDrop>0)o.prevDrop=r.prevDrop;
         o.prevOsA+=r.prevOsA; o.prevDaily+=r.prevDaily; o.dailyChg+=r.dailyChg||0;
         o.safeSets.push(r.safeSet||'空');
@@ -1707,11 +1724,12 @@ const app = createApp({
       o.dailyUp=!!(pv&&v.daily>=2&&v.daily>=pv.daily*1.5); o.dailyDown=!!(pv&&pv.daily>=2&&v.daily<=pv.daily*0.5);
       const pl=invPlMap.value[a.sku]; o.plFlag=!!pl; o.plPrice=pl?pl.price:''; o.plCcy=pl?String(pl.ccy||''):''; o.plSt=pl?String(pl.st||''):'';
       const os2=invOsMap.value[a.sku]; o.osFlag=!!os2; o.osTail=os2?os2.tail:'';
+      o.cost=+a.cost||0;
       finInv(o); return o;
     }
     const invQueryPaged = computed(()=>{ const f=invQueryRows.value; return f.slice((invPg.page-1)*invPg.size, invPg.page*invPg.size); });
-    const invQueryTotals = computed(()=>{ const s={osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,prevOsA:0,prevDaily:0,n:0};
-      for(const x of invQueryRows.value){ s.osA+=x.osA;s.osR+=x.osR;s.osT+=x.osT;s.midA+=x.midA;s.midT+=x.midT;s.midR+=x.midR;s.daily+=x.daily;s.n++; }
+    const invQueryTotals = computed(()=>{ const s={osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,prevOsA:0,prevDaily:0,cost:0,n:0};
+      for(const x of invQueryRows.value){ s.osA+=x.osA;s.osR+=x.osR;s.osT+=x.osT;s.midA+=x.midA;s.midT+=x.midT;s.midR+=x.midR;s.daily+=x.daily;s.cost+=x.cost||0;s.n++; }
       // 上期合计必须独立遍历上期全集，不能只对“本期仍存在”的SKU求和，否则会漏掉上期有、本期消失的SKU。
       const prev=invAggPrev.value;
       if(prev){
@@ -1731,7 +1749,7 @@ const app = createApp({
       const t=invQueryTotals.value;
       t.daysA=t.daily>0?+(t.osA/t.daily).toFixed(1):0; t.daysT=t.daily>0?+(t.osT/t.daily).toFixed(1):0; t.daysTtl=t.daily>0?+(t.osTtl/t.daily).toFixed(1):0;
       const v={ key:'合计（'+fmtN(t.n)+' 行）', name:'', spu:'', cat1:'', cat2:'', cat3:'',
-        safe:'', prevSafe:'', drop:'', prevDrop:'', plFlag:'', plPrice:'', osFlag:'', osTail:'',
+        safe:'', prevSafe:'', drop:'', prevDrop:'', plFlag:'', plPrice:'', osFlag:'', osTail:'', cost:t.cost>0?fmtN(t.cost):'',
         osA:fmtN(t.osA), prevOsA:fmtN(t.prevOsA), osChg:(t.osA-t.prevOsA>0?'+':'')+fmtN(t.osA-t.prevOsA),
         osR:fmtN(t.osR), osT:fmtN(t.osT), osTtl:fmtN(t.osTtl),
         daily:fmtN(t.daily), prevDaily:fmtN(t.prevDaily), dailyChg:(t.daily-t.prevDaily>0?'+':'')+fmtN(+(t.daily-t.prevDaily).toFixed(2)),
@@ -1788,11 +1806,11 @@ const app = createApp({
     });
     const invAlertSummaryQ = computed(()=>{ const m={}; for(const x of invAlertRowsQ.value) m[x.type]=(m[x.type]||0)+1; return m; });
     const INV_Q2_MAP={'侵权违规':{safe:'预警'},'降价':{price:'下跌'},'降价恢复':{price:'降价恢复'},'到货':{stock:'到货'},'断货':{stock:'断货'},'销量上升':{daily:'销量上升'},'销量下降':{daily:'销量下降'}};
-    function setInvQ2(t){ invQ2.safe='';invQ2.safeLevels=[];invQ2.safeInvert=false;invQ2.safeChg='';invQ2.price='';invQ2.stock='';invQ2.daily=''; const m=INV_Q2_MAP[t]; if(m) Object.assign(invQ2,m); }
+    function setInvQ2(t){ invQ2.safe='';invQ2.safeLevels=[];invQ2.safeInvert=false;invQ2.safeChg='';invQ2.price='';invQ2.stock='';invQ2.daily='';invQ2.plFlag='';invQ2.osFlag=''; const m=INV_Q2_MAP[t]; if(m) Object.assign(invQ2,m); }
     function exportInvAlerts(){ downloadSheet('库存预警导出.xlsx','库存预警',[['SKU','产品名称','SPU','类型','级别','说明','建议','本期日均销量','上期日均销量','涉及国家'],...invAlertFiltered.value.map(x=>[x.sku,x.name,x.spu,x.type,x.level,x.text,x.sug,x.daily,x.prevDaily,x.country])]); }
     function exportInvQuery(){ const isSku=invQ.dim==='sku';
-      const H=[isSku?'SKU':'SPU','产品名称','一级分类','二级分类','三级分类',...(isSku?['SPU']:[]),'产品类型','安全等级(本期)','安全等级(上期)','价格(本期)','价格(上期)','是否限价','限价价格','限价币种','是否超尺寸','尾程费用$','海外仓可用','上期海外仓可用','库存变化','海外仓实际','海外仓在途','海外仓总库存','日均销量(本期)','日均销量(上期)','海外仓在库可售天数','海外仓在途可售天数','海外仓总可售天数','海外仓在库断货日期','海外仓在途断货日期','海外仓总断货日期','中转仓可用','中转仓在途','中转仓实际','中转仓总库存','全段可用','全段在途','全段总库存','SKU数'];
-      downloadSheet('库存查询导出.xlsx','库存查询',[H,...invQueryRows.value.map(x=>[x.key,x.name,x.cat1,x.cat2,x.cat3,...(isSku?[x.spu]:[]),x.ptype,x.safeSet||x.safe||'空',x.prevSafeSet||x.prevSafe||'空',x.drop,x.prevDrop,x.plFlag?'是':'否',x.plPrice,x.plFlag?(x.plCcy||'未填'):'',x.osFlag?'是':'否',x.osTail,x.osA,x.prevOsA,x.osChg,x.osR,x.osT,x.osTtl,x.daily,x.prevDaily,x.daysA,x.daysT,x.daysTtl,x.stockDate,x.stockDateT,x.stockDateTtl,x.midA,x.midT,x.midR,x.midTtl,x.totA,x.totT,x.ttl,x.skus||1])]); }
+      const H=[isSku?'SKU':'SPU','产品名称','一级分类','二级分类','三级分类',...(isSku?['SPU']:[]),'产品类型','安全等级(本期)','安全等级(上期)','价格(本期)','价格(上期)','是否限价','限价价格','限价币种','是否超尺寸','尾程费用$','采购成本(¥)','海外仓可用','上期海外仓可用','库存变化','海外仓实际','海外仓在途','海外仓总库存','日均销量(本期)','日均销量(上期)','海外仓在库可售天数','海外仓在途可售天数','海外仓总可售天数','海外仓在库断货日期','海外仓在途断货日期','海外仓总断货日期','中转仓可用','中转仓在途','中转仓实际','中转仓总库存','全段可用','全段在途','全段总库存','SKU数'];
+      downloadSheet('库存查询导出.xlsx','库存查询',[H,...invQueryRows.value.map(x=>[x.key,x.name,x.cat1,x.cat2,x.cat3,...(isSku?[x.spu]:[]),x.ptype,x.safeSet||x.safe||'空',x.prevSafeSet||x.prevSafe||'空',x.drop,x.prevDrop,x.plFlag?'是':'否',x.plPrice,x.plFlag?(x.plCcy||'未填'):'',x.osFlag?'是':'否',x.osTail,x.cost||'',x.osA,x.prevOsA,x.osChg,x.osR,x.osT,x.osTtl,x.daily,x.prevDaily,x.daysA,x.daysT,x.daysTtl,x.stockDate,x.stockDateT,x.stockDateTtl,x.midA,x.midT,x.midR,x.midTtl,x.totA,x.totT,x.ttl,x.skus||1])]); }
     // ===== 库存总览（管理员） =====
     const invDashCountry=ref(''), invDashPtype=ref(''), invDashCat1=ref(''), invDashCat2=ref('');
     const invCatOpts2d=computed(()=>[...new Set(spuMasterRows.value.filter(x=>!invDashCat1.value||x.cat1===invDashCat1.value).map(x=>String(x.cat2||'').trim()).filter(Boolean))]);
@@ -1996,6 +2014,7 @@ const app = createApp({
     function isKeySpu(spu){ const st=spuMasterStatus.value.get(String(spu).trim()); return /重点/.test(st||''); }
 
     // ===== 预警引擎（与Excel逻辑一致） =====
+    // 注意：CVR目标等比例参数一律按小数填写（0.01=1%、0.3=30%），与页面显示的小数口径一致。
     function calcWarn(r,p,isKey){
       const c=v=>v||0;
       if(isKey && c(r.cost)===0) return '重点品未投放';
