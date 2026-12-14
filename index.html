@@ -148,7 +148,7 @@
   <!-- 主布局 -->
   <div v-else class="layout">
     <div class="sidebar">
-      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.12</span></div>
+      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.13</span></div>
       <div class="menu">
         <div v-for="g in menus" :key="g.key" class="menu-group" :class="{open: openGroups[g.key] !== false}">
           <div class="menu-group-title" @click="openGroups[g.key] = openGroups[g.key] === false"><span class="dot"></span>{{g.name}}<span class="arrow">▶</span></div>
@@ -938,7 +938,7 @@
       <!-- ========== 库存查询 ========== -->
       <template v-if="page==='inv-query'">
         <div class="page-title">库存查询</div>
-        <div class="page-desc">与上一周期（{{invPrevD||'无'}}）对比安全等级/价格/库存/日均销量；可售天数=海外仓库存÷日均销量；断货日期=今天+对应可售天数；点上方卡片可按该异常筛选</div>
+        <div class="page-desc">与上一周期（{{invPrevD||'无'}}）对比安全等级/价格/库存/日均销量；海外仓可售天数=海外仓库存÷日均销量；海外仓断货日期=今天+对应可售天数；点上方卡片可按该异常筛选；表格每页30行，筛选与导出始终使用全部结果</div>
         <div class="kpi-row" style="grid-template-columns:repeat(auto-fit,minmax(118px,1fr));margin-bottom:12px">
           <div class="kpi-card" v-for="t in INV_ALERT_TYPES" :key="t" style="cursor:pointer;padding:10px 12px" @click="setInvQ2(t)">
             <div class="label" style="font-size:12px">{{t}}</div>
@@ -965,27 +965,30 @@
           <el-select v-model="invQ.cat3" placeholder="三级分类" clearable filterable style="width:115px">
             <el-option v-for="c in invCatOpts3" :key="c" :label="c" :value="c"></el-option>
           </el-select>
-          <el-select v-model="invQ2.safe" placeholder="安全等级变化" clearable style="width:125px;margin-left:8px">
-            <el-option label="有变化" value="变化"></el-option>
-            <el-option label="安全预警" value="预警"></el-option>
+          <el-select v-model="invQ2.safeLevels" multiple collapse-tags clearable filterable placeholder="本期安全等级" style="width:185px;margin-left:8px" @change="onInvSafeLevelsChange">
+            <el-option v-for="lv in invSafeLevelOpts" :key="lv" :label="lv==='空'?'（空）':lv" :value="lv"></el-option>
           </el-select>
+          <el-checkbox v-model="invQ2.safeInvert" size="small" style="margin-left:4px" @change="onInvSafeInvertChange">反选</el-checkbox>
           <el-select v-model="invQ2.price" placeholder="价格涨跌" clearable style="width:115px">
             <el-option label="有降价" value="有降价"></el-option>
+            <el-option label="有上涨" value="有上涨"></el-option>
+            <el-option label="无变化" value="无变化"></el-option>
             <el-option label="降价恢复" value="降价恢复"></el-option>
-            <el-option label="有变化" value="价格变化"></el-option>
+            <el-option label="有变动" value="价格变化"></el-option>
           </el-select>
-          <el-select v-model="invQ2.stock" placeholder="库存变化" clearable style="width:115px">
+          <el-select v-model="invQ2.stock" placeholder="库存变化" clearable style="width:125px">
             <el-option label="到货" value="到货"></el-option>
             <el-option label="断货" value="断货"></el-option>
             <el-option label="库存上升" value="库存上升"></el-option>
             <el-option label="库存下降" value="库存下降"></el-option>
+            <el-option label="库存有变动" value="库存有变动"></el-option>
           </el-select>
           <el-select v-model="invQ2.daily" placeholder="日均销量变化" clearable style="width:125px">
             <el-option label="销量上升" value="销量上升"></el-option>
             <el-option label="销量下降" value="销量下降"></el-option>
           </el-select>
           <el-input v-model="invQ.q" placeholder="搜SPU/SKU/产品名称" clearable style="width:160px"></el-input>
-          <el-button size="small" @click="invQ.country='';invQ.cat1='';invQ.cat2='';invQ.cat3='';invQ.q='';invQ2.safe='';invQ2.price='';invQ2.stock='';invQ2.daily=''">重置</el-button>
+          <el-button size="small" @click="invQ.country='';invQ.cat1='';invQ.cat2='';invQ.cat3='';invQ.q='';invQ2.safe='';invQ2.safeLevels=[];invQ2.safeInvert=false;invQ2.price='';invQ2.stock='';invQ2.daily=''">重置</el-button>
           <el-button type="primary" plain size="small" @click="exportInvQuery">导出Excel</el-button>
           <el-popover placement="bottom-end" width="200" trigger="click">
             <template #reference><el-button size="small">自定义列</el-button></template>
@@ -1001,9 +1004,9 @@
             <el-table-column prop="cat3" label="三级分类" width="100" sortable show-overflow-tooltip></el-table-column>
             <el-table-column v-if="invQ.dim==='sku'" prop="spu" label="SPU" width="90" sortable></el-table-column>
             <el-table-column label="安全等级">
-              <el-table-column prop="safe" label="本期" width="92" sortable><template #default="s"><el-tag v-if="s.row.safeBad" type="danger" size="small" effect="plain">{{s.row.safe||'空'}}</el-tag><span v-else>{{s.row.safe||'空'}}</span></template></el-table-column>
-              <el-table-column prop="prevSafe" label="上期" width="85"><template #default="s">{{s.row.prevSafe||'空'}}</template></el-table-column>
-              <el-table-column prop="safeChg" label="变化" width="78" sortable><template #default="s"><el-tag v-if="s.row.safeChg" :type="s.row.safeBad?'danger':'warning'" size="small" effect="plain">{{s.row.prevSafe?'变化':'新增'}}</el-tag><span v-else>-</span></template></el-table-column>
+              <el-table-column prop="safe" label="本期安全等级" width="112" sortable show-overflow-tooltip><template #default="s"><el-tag v-if="s.row.safeBad" type="danger" size="small" effect="plain">{{s.row.safeText||s.row.safe||'空'}}</el-tag><span v-else>{{s.row.safeText||s.row.safe||'空'}}</span></template></el-table-column>
+              <el-table-column prop="prevSafe" label="上期安全等级" width="112" show-overflow-tooltip><template #default="s">{{s.row.prevSafeText||s.row.prevSafe||'空'}}</template></el-table-column>
+              <el-table-column prop="safeChg" label="等级变化" width="90" sortable><template #default="s"><el-tag v-if="s.row.safeChg" :type="s.row.safeBad?'danger':'warning'" size="small" effect="plain">变化</el-tag><span v-else>-</span></template></el-table-column>
             </el-table-column>
             <el-table-column label="降价对比">
               <el-table-column prop="drop" label="本期价$" width="88" align="right" sortable><template #default="s"><span class="num">{{s.row.drop>0?fmtN(s.row.drop):'-'}}</span></template></el-table-column>
@@ -1013,6 +1016,7 @@
             <el-table-column label="SKU限价">
               <el-table-column prop="plFlag" label="是否限价" width="82" sortable><template #default="s"><el-tag v-if="s.row.plFlag" type="warning" size="small" effect="plain">限价</el-tag><span v-else>-</span></template></el-table-column>
               <el-table-column prop="plPrice" label="限价价格" width="88" align="right"><template #default="s"><span class="num">{{s.row.plFlag?s.row.plPrice:'-'}}</span></template></el-table-column>
+              <el-table-column prop="plCcy" label="限价币种" width="88" sortable><template #default="s"><span>{{s.row.plFlag?(s.row.plCcy||'未填'):'-'}}</span></template></el-table-column>
             </el-table-column>
             <el-table-column label="超尺寸">
               <el-table-column prop="osFlag" label="是否" width="76" sortable><template #default="s"><el-tag v-if="s.row.osFlag" size="small" effect="plain">超尺寸</el-tag><span v-else>-</span></template></el-table-column>
@@ -1031,15 +1035,15 @@
               <el-table-column v-if="invColOn('prevDaily')" prop="prevDaily" label="上期" width="78" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.prevDaily)}}</span></template></el-table-column>
               <el-table-column prop="dailyChg" label="变化" width="82" align="right" sortable><template #default="s"><span class="num" :class="s.row.dailyChg<0?'warn-red':(s.row.dailyChg>0?'green':'')">{{(s.row.dailyChg>0?'+':'')+fmtN(+s.row.dailyChg.toFixed(2))}}</span></template></el-table-column>
             </el-table-column>
-            <el-table-column label="可售天数">
-              <el-table-column v-if="invColOn('daysA')" prop="daysA" label="在库" width="80" align="right" sortable><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
-              <el-table-column v-if="invColOn('daysT')" prop="daysT" label="在途" width="80" align="right" sortable><template #default="s">{{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
-              <el-table-column v-if="invColOn('daysTtl')" prop="daysTtl" label="总" width="80" align="right" sortable><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
+            <el-table-column label="海外仓可售天数">
+              <el-table-column v-if="invColOn('daysA')" prop="daysA" label="海外仓在库可售天数" width="128" align="right" sortable><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
+              <el-table-column v-if="invColOn('daysT')" prop="daysT" label="海外仓在途可售天数" width="128" align="right" sortable><template #default="s">{{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
+              <el-table-column v-if="invColOn('daysTtl')" prop="daysTtl" label="海外仓总可售天数" width="118" align="right" sortable><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
             </el-table-column>
-            <el-table-column label="断货日期">
-              <el-table-column v-if="invColOn('stockDate')" prop="stockDate" label="在库" width="100"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
-              <el-table-column v-if="invColOn('stockDateT')" prop="stockDateT" label="在途" width="100"><template #default="s">{{s.row.stockDateT||'-'}}</template></el-table-column>
-              <el-table-column v-if="invColOn('stockDateTtl')" prop="stockDateTtl" label="总" width="100"><template #default="s">{{s.row.stockDateTtl||'-'}}</template></el-table-column>
+            <el-table-column label="海外仓断货日期">
+              <el-table-column v-if="invColOn('stockDate')" prop="stockDate" label="海外仓在库断货日期" width="130"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
+              <el-table-column v-if="invColOn('stockDateT')" prop="stockDateT" label="海外仓在途断货日期" width="130"><template #default="s">{{s.row.stockDateT||'-'}}</template></el-table-column>
+              <el-table-column v-if="invColOn('stockDateTtl')" prop="stockDateTtl" label="海外仓总断货日期" width="120"><template #default="s">{{s.row.stockDateTtl||'-'}}</template></el-table-column>
             </el-table-column>
             <el-table-column label="中转仓">
               <el-table-column v-if="invColOn('midA')" prop="midA" label="可用" width="85" align="right" sortable><template #default="s"><span class="num">{{fmtN(s.row.midA)}}</span></template></el-table-column>
@@ -1123,12 +1127,14 @@
           <div class="kpi-card"><div class="label">总库存（海外+中转）</div><div class="value blue">{{fmtN(invCountryAgg.all.ttl)}}</div></div>
           <div class="kpi-card"><div class="label">SKU数</div><div class="value">{{fmtN(invCountryAgg.all.skuN)}}</div></div>
           <div class="kpi-card"><div class="label">日均销量合计</div><div class="value">{{fmtN(invCountryAgg.all.daily)}}</div></div>
-          <div class="kpi-card"><div class="label">在库可售天数</div><div class="value" :class="invCountryAgg.all.daysA<30?'red':'green'">{{invCountryAgg.all.daily>0?invCountryAgg.all.daysA:'∞'}}</div></div>
-          <div class="kpi-card"><div class="label">预计断货日期</div><div class="value">{{invCountryAgg.all.stockDate||'-'}}</div></div>
+          <div class="kpi-card"><div class="label">海外仓在库可售天数</div><div class="value" :class="invCountryAgg.all.daysA<30?'red':'green'">{{invCountryAgg.all.daily>0?invCountryAgg.all.daysA:'∞'}}</div></div>
+          <div class="kpi-card"><div class="label">海外仓在途可售天数</div><div class="value" :class="invCountryAgg.all.daysT<30?'red':'green'">{{invCountryAgg.all.daily>0?invCountryAgg.all.daysT:'∞'}}</div></div>
+          <div class="kpi-card"><div class="label">海外仓总可售天数</div><div class="value" :class="invCountryAgg.all.daysTtl<30?'red':'green'">{{invCountryAgg.all.daily>0?invCountryAgg.all.daysTtl:'∞'}}</div></div>
+          <div class="kpi-card"><div class="label">海外仓在库断货日期</div><div class="value">{{invCountryAgg.all.stockDate||'-'}}</div></div>
         </div>
         <div class="grid-2">
           <div class="card"><h3>各国家：海外仓在库 / 在途 / 可售天数</h3><div id="ch-inv-country" class="chart"></div></div>
-          <div class="card"><h3>分类透视：总库存 / SKU数 / 可售天数（{{invDashCat2?'按三级分类':invDashCat1?'按二级分类':'按一级分类'}}）</h3><div id="ch-inv-cat" class="chart"></div></div>
+          <div class="card"><h3>分类透视：海外仓在库 / 在途 / 可售天数（{{invDashCat2?'按三级分类':invDashCat1?'按二级分类':'按一级分类'}}）</h3><div id="ch-inv-cat" class="chart"></div></div>
         </div>
         <div class="card">
           <h3>国家透视</h3>
@@ -1154,15 +1160,15 @@
               <el-table-column label="总库存" width="94" align="right" sortable prop="ttl"><template #default="s"><span class="num">{{fmtN(s.row.ttl)}}</span></template></el-table-column>
             </el-table-column>
             <el-table-column label="日均销量" width="90" align="right" sortable prop="daily"><template #default="s"><span class="num">{{fmtN(s.row.daily)}}</span></template></el-table-column>
-            <el-table-column label="可售天数">
-              <el-table-column label="在库" width="82" align="right" sortable prop="daysA"><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
-              <el-table-column label="在途" width="82" align="right" sortable prop="daysT"><template #default="s">{{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
-              <el-table-column label="总" width="82" align="right" sortable prop="daysTtl"><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
+            <el-table-column label="海外仓可售天数">
+              <el-table-column label="海外仓在库可售天数" width="118" align="right" sortable prop="daysA"><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
+              <el-table-column label="海外仓在途可售天数" width="118" align="right" sortable prop="daysT"><template #default="s">{{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
+              <el-table-column label="海外仓总可售天数" width="112" align="right" sortable prop="daysTtl"><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
             </el-table-column>
-            <el-table-column label="断货日期">
-              <el-table-column label="在库" width="100" prop="stockDate"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
-              <el-table-column label="在途" width="100" prop="stockDateT"><template #default="s">{{s.row.stockDateT||'-'}}</template></el-table-column>
-              <el-table-column label="总" width="100" prop="stockDateTtl"><template #default="s">{{s.row.stockDateTtl||'-'}}</template></el-table-column>
+            <el-table-column label="海外仓断货日期">
+              <el-table-column label="海外仓在库断货日期" width="120" prop="stockDate"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
+              <el-table-column label="海外仓在途断货日期" width="120" prop="stockDateT"><template #default="s">{{s.row.stockDateT||'-'}}</template></el-table-column>
+              <el-table-column label="海外仓总断货日期" width="114" prop="stockDateTtl"><template #default="s">{{s.row.stockDateTtl||'-'}}</template></el-table-column>
             </el-table-column>
           </el-table>
         </div>
@@ -1190,15 +1196,15 @@
               <el-table-column label="总库存" width="94" align="right" sortable prop="ttl"><template #default="s"><span class="num">{{fmtN(s.row.ttl)}}</span></template></el-table-column>
             </el-table-column>
             <el-table-column label="日均销量" width="90" align="right" sortable prop="daily"><template #default="s"><span class="num">{{fmtN(s.row.daily)}}</span></template></el-table-column>
-            <el-table-column label="可售天数">
-              <el-table-column label="在库" width="82" align="right" sortable prop="daysA"><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
-              <el-table-column label="在途" width="82" align="right" sortable prop="daysT"><template #default="s">{{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
-              <el-table-column label="总" width="82" align="right" sortable prop="daysTtl"><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
+            <el-table-column label="海外仓可售天数">
+              <el-table-column label="海外仓在库可售天数" width="118" align="right" sortable prop="daysA"><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
+              <el-table-column label="海外仓在途可售天数" width="118" align="right" sortable prop="daysT"><template #default="s">{{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
+              <el-table-column label="海外仓总可售天数" width="112" align="right" sortable prop="daysTtl"><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
             </el-table-column>
-            <el-table-column label="断货日期">
-              <el-table-column label="在库" width="100" prop="stockDate"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
-              <el-table-column label="在途" width="100" prop="stockDateT"><template #default="s">{{s.row.stockDateT||'-'}}</template></el-table-column>
-              <el-table-column label="总" width="100" prop="stockDateTtl"><template #default="s">{{s.row.stockDateTtl||'-'}}</template></el-table-column>
+            <el-table-column label="海外仓断货日期">
+              <el-table-column label="海外仓在库断货日期" width="120" prop="stockDate"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
+              <el-table-column label="海外仓在途断货日期" width="120" prop="stockDateT"><template #default="s">{{s.row.stockDateT||'-'}}</template></el-table-column>
+              <el-table-column label="海外仓总断货日期" width="114" prop="stockDateTtl"><template #default="s">{{s.row.stockDateTtl||'-'}}</template></el-table-column>
             </el-table-column>
           </el-table>
         </div>
@@ -1231,15 +1237,15 @@
               <el-table-column label="总库存" width="94" align="right" sortable prop="ttl"><template #default="s"><span class="num">{{fmtN(s.row.ttl)}}</span></template></el-table-column>
             </el-table-column>
             <el-table-column label="日均销量" width="90" align="right" sortable prop="daily"><template #default="s"><span class="num">{{fmtN(s.row.daily)}}</span></template></el-table-column>
-            <el-table-column label="可售天数">
-              <el-table-column label="在库" width="82" align="right" sortable prop="daysA"><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
-              <el-table-column label="在途" width="82" align="right" sortable prop="daysT"><template #default="s">{{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
-              <el-table-column label="总" width="82" align="right" sortable prop="daysTtl"><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
+            <el-table-column label="海外仓可售天数">
+              <el-table-column label="海外仓在库可售天数" width="118" align="right" sortable prop="daysA"><template #default="s">{{s.row.daily>0?s.row.daysA:'∞'}}</template></el-table-column>
+              <el-table-column label="海外仓在途可售天数" width="118" align="right" sortable prop="daysT"><template #default="s">{{s.row.daily>0?s.row.daysT:'∞'}}</template></el-table-column>
+              <el-table-column label="海外仓总可售天数" width="112" align="right" sortable prop="daysTtl"><template #default="s">{{s.row.daily>0?s.row.daysTtl:'∞'}}</template></el-table-column>
             </el-table-column>
-            <el-table-column label="断货日期">
-              <el-table-column label="在库" width="100" prop="stockDate"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
-              <el-table-column label="在途" width="100" prop="stockDateT"><template #default="s">{{s.row.stockDateT||'-'}}</template></el-table-column>
-              <el-table-column label="总" width="100" prop="stockDateTtl"><template #default="s">{{s.row.stockDateTtl||'-'}}</template></el-table-column>
+            <el-table-column label="海外仓断货日期">
+              <el-table-column label="海外仓在库断货日期" width="120" prop="stockDate"><template #default="s">{{s.row.stockDate||'-'}}</template></el-table-column>
+              <el-table-column label="海外仓在途断货日期" width="120" prop="stockDateT"><template #default="s">{{s.row.stockDateT||'-'}}</template></el-table-column>
+              <el-table-column label="海外仓总断货日期" width="114" prop="stockDateTtl"><template #default="s">{{s.row.stockDateTtl||'-'}}</template></el-table-column>
             </el-table-column>
           </el-table>
         </div>
@@ -1589,28 +1595,48 @@ const app = createApp({
       if(dk.some(k=>k && v.indexOf(k)>=0)) return false;
       return false; }
     // SKU限价 / 超尺寸 查询表
-    const invPlMap = computed(()=>{ const m={}; for(const x of invPlRows.value){ const k=String(x.sku||'').trim(); if(k && !m[k]) m[k]={price:x.price,platform:x.platform,st:x.st}; } return m; });
+    const invPlMap = computed(()=>{ const m={}; for(const x of invPlRows.value){ const k=String(x.sku||'').trim(); if(k && !m[k]) m[k]={price:x.price,platform:x.platform,ccy:x.ccy,st:x.st}; } return m; });
     const invOsMap = computed(()=>{ const m={}; for(const x of invOsRows.value){ const k=String(x.sku||'').trim(); if(k && !m[k]) m[k]={tail:x.tailusd,name:x.name}; } return m; });
     function invSpuOf(sku){ const s=String(sku||'').trim(); if(spuCatMap.value[s]) return s; return String(spuOf(s)||''); }
     // ===== 库存查询 =====
     const invQ = reactive({dim:'sku', country:'', cat1:'', cat2:'', cat3:'', q:''});
-    const invQ2 = reactive({safe:'', price:'', stock:'', daily:''});
-    const invPg = reactive({page:1, size:200});
+    const invQ2 = reactive({safe:'', safeLevels:[], safeInvert:false, price:'', stock:'', daily:''});
+    const invPg = reactive({page:1, size:30});
+    // 本期安全等级实际值选项（来自本期库存数据，含「空」），支持多选+反选
+    const invSafeLevelOpts = computed(()=>{
+      const s=new Set(); const agg=invAggCur.value; if(!agg) return [];
+      for(const a of agg.values()) s.add(String(a.safe||'').trim()||'空');
+      return [...s].sort();
+    });
+    function onInvSafeLevelsChange(){ invQ2.safe=''; invPg.page=1; }
+    function onInvSafeInvertChange(){ invQ2.safe=''; invPg.page=1; }
     const invColHide = reactive(LS.get('erp2_inv_colhide',null)||{sku:[],spu:[]});
-    const INV_COLS=[{key:'prevOsA',label:'上期海外仓可用'},{key:'osR',label:'海外仓实际'},{key:'osT',label:'海外仓在途'},{key:'osTtl',label:'海外仓总库存'},{key:'prevDaily',label:'上期日均销量'},{key:'daysA',label:'在库可售天数'},{key:'daysT',label:'在途可售天数'},{key:'daysTtl',label:'总可售天数'},{key:'stockDate',label:'在库断货日期'},{key:'stockDateT',label:'在途断货日期'},{key:'stockDateTtl',label:'总断货日期'},{key:'midA',label:'中转仓可用'},{key:'midT',label:'中转仓在途'},{key:'midR',label:'中转仓实际'},{key:'midTtl',label:'中转仓总库存'},{key:'totA',label:'全段可用'},{key:'totT',label:'全段在途'},{key:'ttl',label:'全段总库存'}];
+    const INV_COLS=[{key:'prevOsA',label:'上期海外仓可用'},{key:'osR',label:'海外仓实际'},{key:'osT',label:'海外仓在途'},{key:'osTtl',label:'海外仓总库存'},{key:'prevDaily',label:'上期日均销量'},{key:'daysA',label:'海外仓在库可售天数'},{key:'daysT',label:'海外仓在途可售天数'},{key:'daysTtl',label:'海外仓总可售天数'},{key:'stockDate',label:'海外仓在库断货日期'},{key:'stockDateT',label:'海外仓在途断货日期'},{key:'stockDateTtl',label:'海外仓总断货日期'},{key:'midA',label:'中转仓可用'},{key:'midT',label:'中转仓在途'},{key:'midR',label:'中转仓实际'},{key:'midTtl',label:'中转仓总库存'},{key:'totA',label:'全段可用'},{key:'totT',label:'全段在途'},{key:'ttl',label:'全段总库存'}];
     function invColOn(k){ return !(invColHide[invQ.dim]||[]).includes(k); }
     function invToggleCol(k,v){ const d=invQ.dim; const arr=new Set(invColHide[d]||[]); if(v) arr.delete(k); else arr.add(k); invColHide[d]=[...arr]; LS.set('erp2_inv_colhide',JSON.parse(JSON.stringify(invColHide))); }
     // 变化类筛选：安全等级 / 价格 / 库存 / 日均销量
     function invChgPass(r){
+      // 本期安全等级：按实际值多选；勾选反选时筛出所选等级以外的记录
+      const lv=invQ2.safeLevels;
+      if(lv && lv.length){
+        const sets=r.safeSets||[r.safeSet||'空'];
+        const hit=sets.some(s=>lv.includes(s));
+        if(invQ2.safeInvert ? hit : !hit) return false;
+      }
       if(invQ2.safe==='变化' && !r.safeChg) return false;
       if(invQ2.safe==='预警' && !r.safeBad) return false;
-      if(invQ2.price==='有降价' && !(r.drop>0)) return false;
-      if(invQ2.price==='降价恢复' && !(r.prevDrop>0 && r.drop===0)) return false;
-      if(invQ2.price==='价格变化' && !r.priceChg) return false;
+      // 价格涨跌：本期<上期=有降价；本期>上期=有上涨；相等=无变化；上期降价本期恢复=降价恢复
+      if(invQ2.price==='有降价' && !r.priceFall) return false;
+      if(invQ2.price==='有上涨' && !r.priceRise) return false;
+      if(invQ2.price==='无变化' && !r.priceSame) return false;
+      if(invQ2.price==='降价恢复' && !r.priceRecover) return false;
+      if(invQ2.price==='价格变化' && !(r.priceFall||r.priceRise)) return false;
+      // 库存变化：先看海外仓可用库存的到货(0→>0)/断货(>0→≤0)，再看上升/下降
       if(invQ2.stock==='到货' && !r.arrived) return false;
       if(invQ2.stock==='断货' && !r.oos) return false;
-      if(invQ2.stock==='库存上升' && !(r.osChg>0)) return false;
-      if(invQ2.stock==='库存下降' && !(r.osChg<0)) return false;
+      if(invQ2.stock==='库存上升' && !r.stockUp) return false;
+      if(invQ2.stock==='库存下降' && !r.stockDown) return false;
+      if(invQ2.stock==='库存有变动' && !(r.stockUp||r.stockDown)) return false;
       if(invQ2.daily==='销量上升' && !r.dailyUp) return false;
       if(invQ2.daily==='销量下降' && !r.dailyDown) return false;
       return true;
@@ -1636,14 +1662,16 @@ const app = createApp({
       const g={};
       for(const r of out){
         const k=r.spu||'未映射'; let o=g[k];
-        if(!o){ o=g[k]={key:k,name:r.name,spu:k,cat1:r.cat1,cat2:r.cat2,cat3:r.cat3,ptype:r.ptype,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,skus:0,drop:0,prevDrop:0,prevOsA:0,prevDaily:0,safe:r.safe,prevSafe:r.prevSafe,safeChg:false,safeBad:false,priceChg:false,pricePct:0,osChg:0,arrived:false,oos:false,dailyUp:false,dailyDown:false,plFlag:false,plPrice:'',plSt:'',osFlag:false,osTail:''}; }
+        if(!o){ o=g[k]={key:k,name:r.name,spu:k,cat1:r.cat1,cat2:r.cat2,cat3:r.cat3,ptype:r.ptype,osA:0,osR:0,osT:0,midA:0,midT:0,midR:0,daily:0,skus:0,drop:0,prevDrop:0,prevOsA:0,prevDaily:0,safe:r.safe,safeText:r.safeText,prevSafe:r.prevSafe,safeSets:[],safeChg:false,safeBad:false,priceChg:false,pricePct:0,osChg:0,dailyChg:0,arrived:false,oos:false,stockUp:false,stockDown:false,dailyUp:false,dailyDown:false,plFlag:false,plPrice:'',plCcy:'',plSt:'',osFlag:false,osTail:''}; }
         o.osA+=r.osA;o.osR+=r.osR;o.osT+=r.osT;o.midA+=r.midA;o.midT+=r.midT;o.midR+=r.midR;o.daily+=r.daily;o.skus++;
         if(r.drop>0)o.drop=r.drop; if(r.prevDrop>0)o.prevDrop=r.prevDrop;
-        o.prevOsA+=r.prevOsA; o.prevDaily+=r.prevDaily;
+        o.prevOsA+=r.prevOsA; o.prevDaily+=r.prevDaily; o.dailyChg+=r.dailyChg||0;
+        o.safeSets.push(r.safeSet||'空');
         o.safeChg=o.safeChg||r.safeChg; o.safeBad=o.safeBad||r.safeBad; o.priceChg=o.priceChg||r.priceChg;
         o.osChg+=r.osChg; o.arrived=o.arrived||r.arrived; o.oos=o.oos||r.oos;
+        o.stockUp=o.stockUp||r.stockUp; o.stockDown=o.stockDown||r.stockDown;
         o.dailyUp=o.dailyUp||r.dailyUp; o.dailyDown=o.dailyDown||r.dailyDown;
-        o.plFlag=o.plFlag||r.plFlag; o.osFlag=o.osFlag||r.osFlag;
+        o.plFlag=o.plFlag||r.plFlag; if(r.plFlag&&!o.plPrice){o.plPrice=r.plPrice;o.plCcy=r.plCcy;o.plSt=r.plSt;} o.osFlag=o.osFlag||r.osFlag;
         if(!o.name && r.name) o.name=r.name;
       }
       const arr=Object.values(g);
@@ -1658,12 +1686,19 @@ const app = createApp({
         drop:+a.drop||0,prevDrop:p?+p.drop||0:0,
         prevOsA:pv?+pv.osA||0:0,prevDaily:pv?+pv.daily||0:0};
       o.safeChg=o.safe!==o.prevSafe; o.safeBad=!isSafeLevel(o.safe);
-      o.priceChg=o.drop!==o.prevDrop;
+      o.safeSet=String(a.safe||'').trim()||'空'; o.safeText=o.safeSet==='空'?'（空）':o.safeSet;
+      o.prevSafeSet=p?(String(p.safe||'').trim()||'空'):'空'; o.prevSafeText=o.prevSafeSet==='空'?'（空）':o.prevSafeSet;
+      // 价格三态：本期低于上期=有降价；高于上期=有上涨；相等=无变化；上期有降价且本期恢复原价=降价恢复
+      o.priceFall=!!p&&o.drop<o.prevDrop; o.priceRise=!!p&&o.drop>o.prevDrop; o.priceSame=!!p&&o.drop===o.prevDrop;
+      o.priceRecover=!!p&&o.prevDrop>0&&o.drop===0;
+      o.priceChg=o.priceFall||o.priceRise;
       o.pricePct=o.prevDrop>0?((o.drop-o.prevDrop)/o.prevDrop*100):(o.drop>0?-100:0);
       o.osChg=o.osA-o.prevOsA; o.dailyChg=o.daily-o.prevDaily;
-      o.arrived=!pv||(pv.osTtl<=0&&v.osTtl>0); o.oos=!!(pv&&pv.osTtl>0&&v.osTtl<=0);
+      // 库存变化：先判断海外仓可用库存的到货(上期≤0→本期>0)与断货(上期>0→本期≤0)，再分上升/下降；新SKU不参与判定
+      o.arrived=!!(pv&&pv.osA<=0&&v.osA>0); o.oos=!!(pv&&pv.osA>0&&v.osA<=0);
+      o.stockUp=!!pv&&!o.arrived&&!o.oos&&v.osA>pv.osA; o.stockDown=!!pv&&!o.arrived&&!o.oos&&v.osA<pv.osA;
       o.dailyUp=!!(pv&&v.daily>=2&&v.daily>=pv.daily*1.5); o.dailyDown=!!(pv&&pv.daily>=2&&v.daily<=pv.daily*0.5);
-      const pl=invPlMap.value[a.sku]; o.plFlag=!!pl; o.plPrice=pl?pl.price:''; o.plSt=pl?String(pl.st||''):'';
+      const pl=invPlMap.value[a.sku]; o.plFlag=!!pl; o.plPrice=pl?pl.price:''; o.plCcy=pl?String(pl.ccy||''):''; o.plSt=pl?String(pl.st||''):'';
       const os2=invOsMap.value[a.sku]; o.osFlag=!!os2; o.osTail=os2?os2.tail:'';
       finInv(o); return o;
     }
@@ -1713,10 +1748,10 @@ const app = createApp({
         const spu=invSpuOf(sku), c=spuCatMap.value[spu]||{cat1:'',cat2:'',cat3:''};
         const base={sku,name:a.name,spu:String(spu),cat1:c.cat1||'',cat2:c.cat2||'',cat3:c.cat3||'',country:(a.countries||[]).join('、'),daily:a.daily,prevDaily:p?p.daily:0};
         if(!isSafeLevel(a.safe) && a.safe!==(p?String(p.safe||''):'')) push(base,'侵权违规','高',(p?String(p.safe||'空'):'新上')+' → '+(a.safe||'空'),'立即下架核查');
-        if(a.drop>0 && (!p || +p.drop!==a.drop)) push(base,'降价','中','降价 $'+a.drop+(p&&+p.drop?'（上期 $'+p.drop+'）':'（上期无降价）'),'可降价推广');
+        if(a.drop>0 && (!p || +a.drop<+p.drop)) push(base,'降价','中','降价 $'+a.drop+(p&&+p.drop?'（上期 $'+p.drop+'）':'（上期无降价）'),'可降价推广');
         if(p && +p.drop>0 && a.drop===0) push(base,'降价恢复','中','上期降价 $'+p.drop+'，本期已恢复原价','价格回调');
-        if(!p || (p.osTtl<=0 && a.osTtl>0)) push(base,'到货','高',(p?'海外仓总库存 0→'+a.osTtl:'新记录，海外仓总库存 '+a.osTtl),'已到货，抓紧推广');
-        if(p && p.osTtl>0 && a.osTtl<=0) push(base,'断货','高','海外仓总库存 '+p.osTtl+'→0','断货，暂停推广');
+        if(!p || (p.osA<=0 && a.osA>0)) push(base,'到货','高',(p?'海外仓可用 0→'+a.osA:'新记录，海外仓可用 '+a.osA),'已到货，抓紧推广');
+        if(p && p.osA>0 && a.osA<=0) push(base,'断货','高','海外仓可用 '+p.osA+'→0','断货，暂停推广');
         if(p && a.daily>=2 && a.daily>p.daily && a.daily>=p.daily*1.5) push(base,'销量上升','中','日均销量 '+p.daily+'→'+a.daily,'销量上升，抓紧推');
         if(p && p.daily>=2 && a.daily<=p.daily*0.5) push(base,'销量下降','中','日均销量 '+p.daily+'→'+a.daily,'销量下降，放缓推广');
       }
@@ -1746,11 +1781,11 @@ const app = createApp({
     });
     const invAlertSummaryQ = computed(()=>{ const m={}; for(const x of invAlertRowsQ.value) m[x.type]=(m[x.type]||0)+1; return m; });
     const INV_Q2_MAP={'侵权违规':{safe:'预警'},'降价':{price:'有降价'},'降价恢复':{price:'降价恢复'},'到货':{stock:'到货'},'断货':{stock:'断货'},'销量上升':{daily:'销量上升'},'销量下降':{daily:'销量下降'}};
-    function setInvQ2(t){ invQ2.safe='';invQ2.price='';invQ2.stock='';invQ2.daily=''; const m=INV_Q2_MAP[t]; if(m) Object.assign(invQ2,m); }
+    function setInvQ2(t){ invQ2.safe='';invQ2.safeLevels=[];invQ2.safeInvert=false;invQ2.price='';invQ2.stock='';invQ2.daily=''; const m=INV_Q2_MAP[t]; if(m) Object.assign(invQ2,m); }
     function exportInvAlerts(){ downloadSheet('库存预警导出.xlsx','库存预警',[['SKU','产品名称','SPU','类型','级别','说明','建议','本期日均销量','上期日均销量','涉及国家'],...invAlertFiltered.value.map(x=>[x.sku,x.name,x.spu,x.type,x.level,x.text,x.sug,x.daily,x.prevDaily,x.country])]); }
     function exportInvQuery(){ const isSku=invQ.dim==='sku';
-      const H=[isSku?'SKU':'SPU','产品名称','一级分类','二级分类','三级分类',...(isSku?['SPU']:[]),'产品类型','安全等级(本期)','安全等级(上期)','价格(本期)','价格(上期)','是否限价','限价价格','是否超尺寸','尾程费用$','海外仓可用','上期海外仓可用','库存变化','海外仓实际','海外仓在途','海外仓总库存','日均销量(本期)','日均销量(上期)','在库可售天数','在途可售天数','总可售天数','在库断货日期','在途断货日期','总断货日期','中转仓可用','中转仓在途','中转仓实际','中转仓总库存','全段可用','全段在途','全段总库存','SKU数'];
-      downloadSheet('库存查询导出.xlsx','库存查询',[H,...invQueryRows.value.map(x=>[x.key,x.name,x.cat1,x.cat2,x.cat3,...(isSku?[x.spu]:[]),x.ptype,x.safe,x.prevSafe,x.drop,x.prevDrop,x.plFlag?'是':'否',x.plPrice,x.osFlag?'是':'否',x.osTail,x.osA,x.prevOsA,x.osChg,x.osR,x.osT,x.osTtl,x.daily,x.prevDaily,x.daysA,x.daysT,x.daysTtl,x.stockDate,x.stockDateT,x.stockDateTtl,x.midA,x.midT,x.midR,x.midTtl,x.totA,x.totT,x.ttl,x.skus||1])]); }
+      const H=[isSku?'SKU':'SPU','产品名称','一级分类','二级分类','三级分类',...(isSku?['SPU']:[]),'产品类型','安全等级(本期)','安全等级(上期)','价格(本期)','价格(上期)','是否限价','限价价格','限价币种','是否超尺寸','尾程费用$','海外仓可用','上期海外仓可用','库存变化','海外仓实际','海外仓在途','海外仓总库存','日均销量(本期)','日均销量(上期)','海外仓在库可售天数','海外仓在途可售天数','海外仓总可售天数','海外仓在库断货日期','海外仓在途断货日期','海外仓总断货日期','中转仓可用','中转仓在途','中转仓实际','中转仓总库存','全段可用','全段在途','全段总库存','SKU数'];
+      downloadSheet('库存查询导出.xlsx','库存查询',[H,...invQueryRows.value.map(x=>[x.key,x.name,x.cat1,x.cat2,x.cat3,...(isSku?[x.spu]:[]),x.ptype,x.safeSet||x.safe||'空',x.prevSafeSet||x.prevSafe||'空',x.drop,x.prevDrop,x.plFlag?'是':'否',x.plPrice,x.plFlag?(x.plCcy||'未填'):'',x.osFlag?'是':'否',x.osTail,x.osA,x.prevOsA,x.osChg,x.osR,x.osT,x.osTtl,x.daily,x.prevDaily,x.daysA,x.daysT,x.daysTtl,x.stockDate,x.stockDateT,x.stockDateTtl,x.midA,x.midT,x.midR,x.midTtl,x.totA,x.totT,x.ttl,x.skus||1])]); }
     // ===== 库存总览（管理员） =====
     const invDashCountry=ref(''), invDashPtype=ref(''), invDashCat1=ref(''), invDashCat2=ref('');
     const invCatOpts2d=computed(()=>[...new Set(spuMasterRows.value.filter(x=>!invDashCat1.value||x.cat1===invDashCat1.value).map(x=>String(x.cat2||'').trim()).filter(Boolean))]);
@@ -1833,15 +1868,19 @@ const app = createApp({
           yAxis:[{type:'value'},{type:'value',axisLabel:{formatter:'{value}天'}}],
           series:[{name:'海外仓在库(可用)',type:'bar',data:ca.rows.map(r=>r.osA),itemStyle:{color:'#2563eb'}},
                   {name:'海外仓在途',type:'bar',data:ca.rows.map(r=>r.osT),itemStyle:{color:'#93c5fd'}},
-                  {name:'在库可售天数',type:'line',yAxisIndex:1,data:ca.rows.map(r=>r.daysA),itemStyle:{color:'#dc2626'}}]}, true);
+                  {name:'海外仓在库可售天数',type:'line',yAxisIndex:1,data:ca.rows.map(r=>r.daysA),itemStyle:{color:'#dc2626'}},
+                  {name:'海外仓在途可售天数',type:'line',yAxisIndex:1,data:ca.rows.map(r=>r.daysT),itemStyle:{color:'#f59e0b'}},
+                  {name:'海外仓总可售天数',type:'line',yAxisIndex:1,data:ca.rows.map(r=>r.daysTtl),itemStyle:{color:'#16a34a'}}]}, true);
         const cats=invCatAgg.value;
         const ch2=mk('ch-inv-cat');
         if(ch2) ch2.setOption({ tooltip:{trigger:'axis'}, legend:{top:0}, grid:{left:56,right:20,top:32,bottom:26},
           xAxis:{type:'category',data:cats.map(r=>r.cat)},
           yAxis:[{type:'value'},{type:'value',axisLabel:{formatter:'{value}天'}}],
-          series:[{name:'总库存',type:'bar',data:cats.map(r=>r.ttl),itemStyle:{color:'#2563eb'}},
-                  {name:'SKU数',type:'bar',data:cats.map(r=>r.skuN),itemStyle:{color:'#16a34a'}},
-                  {name:'在库可售天数',type:'line',yAxisIndex:1,data:cats.map(r=>r.daysA),itemStyle:{color:'#dc2626'}}]}, true);
+          series:[{name:'海外仓在库(可用)',type:'bar',data:cats.map(r=>r.osA),itemStyle:{color:'#2563eb'}},
+                  {name:'海外仓在途',type:'bar',data:cats.map(r=>r.osT),itemStyle:{color:'#93c5fd'}},
+                  {name:'海外仓在库可售天数',type:'line',yAxisIndex:1,data:cats.map(r=>r.daysA),itemStyle:{color:'#dc2626'}},
+                  {name:'海外仓在途可售天数',type:'line',yAxisIndex:1,data:cats.map(r=>r.daysT),itemStyle:{color:'#f59e0b'}},
+                  {name:'海外仓总可售天数',type:'line',yAxisIndex:1,data:cats.map(r=>r.daysTtl),itemStyle:{color:'#16a34a'}}]}, true);
       }catch(e){ console.warn('inv chart err',e); }
     }
     // ===== 库存维护表（仓库对应/超尺寸/SKU限价）通用保存 =====
@@ -2681,7 +2720,7 @@ const app = createApp({
     async function clearData(){ rows.value=[]; await idb.set('rows',[]); refreshAll(); idb.set('localDirty',Date.now()); schedulePublish(true); ElementPlus.ElMessage.info('已清空'); }
 
     // ===== 系统维护：重点SPU / 店铺 / SKU映射 =====
-    function gv(o,...ks){ for(const k of ks){ for(const key in o){ if(String(key).replace(/\s/g,'')===k) return o[key]; } } return ''; }
+    function gv(o,...ks){ const norm=s=>String(s).replace(/\s/g,'').replace(/（/g,'(').replace(/）/g,')'); for(const k of ks){ const nk=norm(k); for(const key in o){ if(norm(key)===nk) return o[key]; } } return ''; }
     async function readSheetFile(f){
       const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
       return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
@@ -2780,7 +2819,7 @@ const app = createApp({
         if(type==='prod') importProdRows(arr.map(o=>({spu:gv(o,'公司SPU','SPU','spu'),sku:gv(o,'公司SKU','SKU','sku'),name:gv(o,'产品名称','品名','名称','ProductName','产品')})),prodImportMode.value);
         if(type==='spu-master') importSpuMasterRows(arr.map(o=>({cat1:gv(o,'一级分类','类目1','Cat1'),cat2:gv(o,'二级分类','类目2','Cat2'),cat3:gv(o,'三级分类','类目3','Cat3'),spu:gv(o,'公司SPU','SPU','spu'),pstatus:gv(o,'产品状态','状态','Status'),ptype:gv(o,'产品类型','大件类型','ptype')})),spuMasterImportMode.value);
         if(type==='wh-map') importInvWhRows(arr.map(o=>({country:gv(o,'国家','国家/地区','Country'),wh:gv(o,'仓库名称','仓库','Warehouse')})),invWhMode.value);
-        if(type==='oversize') importInvOsRows(arr.map(o=>({sku:gv(o,'产品SKU/SKU','sku','SKU'),cno:gv(o,'自定义编号/Customer','自定义编号'),name:gv(o,'产品名称/ProductTit','产品名称','品名'),wkg:gv(o,'重量(KG)/Weight','重量KG'),lcm:gv(o,'长(CM)/Length','长CM'),wcm:gv(o,'宽(CM)/Width','宽CM'),hcm:gv(o,'高(CM)/Height','高CM'),wlb:gv(o,'重量(LB)/Weight','重量LB'),lin:gv(o,'长(INCH)/Length','长IN'),win:gv(o,'宽(INCH)/Width','宽IN'),hin:gv(o,'高(INCH)/Height','高IN'),pallet:gv(o,'预计托盘长宽高INCH','预计托盘'),plb:gv(o,'托盘重量LB','托盘重量'),tailusd:gv(o,'预估尾程费用（USD)','预估尾程费用','尾程费用')})),invOsMode.value);
+        if(type==='oversize') importInvOsRows(arr.map(o=>({sku:gv(o,'产品SKU/SKU','SKU','sku'),cno:gv(o,'自定义编号'),name:gv(o,'产品名称','品名'),wkg:gv(o,'重量(KG)','重量KG'),lcm:gv(o,'长(CM)','长CM'),wcm:gv(o,'宽(CM)','宽CM'),hcm:gv(o,'高(CM)','高CM'),wlb:gv(o,'重量(LB)','重量LB'),lin:gv(o,'长(INCH)','长IN'),win:gv(o,'宽(INCH)','宽IN'),hin:gv(o,'高(INCH)','高IN'),pallet:gv(o,'预计托盘长宽高INCH','预计托盘'),plb:gv(o,'托盘重量LB','托盘重量'),tailusd:gv(o,'预估尾程费用(USD)','预估尾程费用','尾程费用')})),invOsMode.value);
         if(type==='pricelimit') importInvPlRows(arr.map(o=>({sku:gv(o,'sku','SKU'),name:gv(o,'中文标题','产品名称','品名'),platform:gv(o,'限价平台','平台'),ccy:gv(o,'币种','货币'),price:gv(o,'限价价格','价格'),effdate:xdate(gv(o,'生效日期','生效日期')),st:gv(o,'启用状态','状态'),creator:gv(o,'创建人','创建人'),auditor:gv(o,'审核人','审核人')})),invPlMode.value);
       }catch(err){ ElementPlus.ElMessage.error('文件解析失败：'+err.message); }
       maintImporting.value=false; e.target.value='';
@@ -3107,7 +3146,7 @@ const app = createApp({
       invOsRows,invOsText,invOsMode,saveInvOsRows,importInvOsRows,importInvOsText,delInvOsRow,clearInvOsRows,exportInvOsTemplate,exportInvOsRows,pagedInvOsRows,
       invPlRows,invPlText,invPlMode,saveInvPlRows,importInvPlRows,importInvPlText,delInvPlRow,clearInvPlRows,exportInvPlTemplate,exportInvPlRows,pagedInvPlRows,
       whCountry,invCountries,invPeriods,invCur,invPrevD,invImporting,onInvFile,delInvPeriod,ensureInvLoaded,
-      invQ,invQ2,invPg,INV_COLS,invColOn,invToggleCol,invCatOpts1,invCatOpts2,invCatOpts3,invCatOpts2d,invQueryRows,invQueryPaged,invQueryTotals,invQuerySummary,exportInvQuery,invAlertRowsQ,invAlertSummaryQ,setInvQ2,invCountryRowsDisp,invCatRowsDisp,invTeamRowsDisp,invSumClass,
+      invQ,invQ2,invPg,INV_COLS,invColOn,invToggleCol,invSafeLevelOpts,onInvSafeLevelsChange,onInvSafeInvertChange,invCatOpts1,invCatOpts2,invCatOpts3,invCatOpts2d,invQueryRows,invQueryPaged,invQueryTotals,invQuerySummary,exportInvQuery,invAlertRowsQ,invAlertSummaryQ,setInvQ2,invCountryRowsDisp,invCatRowsDisp,invTeamRowsDisp,invSumClass,
       invAlertType,invAlertCountry,invAlertQ,INV_ALERT_TYPES,invAlertRows,invAlertFiltered,invAlertSummary,exportInvAlerts,
       invDashCountry,invDashPtype,invDashCat1,invDashCat2,invTeamDim,invCountryAgg,invCatAgg,invTeamAgg,dashTrendSel,dashTrendType,saveDashTrendSel,dimChartType,saveDimChartType };
   }
