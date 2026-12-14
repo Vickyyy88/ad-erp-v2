@@ -148,7 +148,7 @@
   <!-- 主布局 -->
   <div v-else class="layout">
     <div class="sidebar">
-      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.16</span></div>
+      <div class="logo">亚马逊<span>ERP</span><span style="font-size:10px;margin-left:6px;color:#7db4ff">v4.17</span></div>
       <div class="menu">
         <div v-for="g in menus" :key="g.key" class="menu-group" :class="{open: openGroups[g.key] !== false}">
           <div class="menu-group-title" @click="openGroups[g.key] = openGroups[g.key] === false"><span class="dot"></span>{{g.name}}<span class="arrow">▶</span></div>
@@ -588,8 +588,8 @@
             <el-table-column v-if="alertDim==='sku'" label="产品名称" :width="cw('prod',180)" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{s.row.prodText}}</span></template></el-table-column>
             <el-table-column v-if="alertDim==='camp'" label="产品名称" :width="cw('prod',180)" show-overflow-tooltip><template #default="s"><span style="font-size:12px">{{s.row.prodText}}</span></template></el-table-column>
             <el-table-column prop="owner" label="负责人" :width="cw('owner',74)" sortable show-overflow-tooltip></el-table-column>
-            <el-table-column v-if="alertDim!=='camp'" prop="pstatus" label="产品状态" :width="cw('key',92)" sortable show-overflow-tooltip><template #default="s"><el-tag v-if="/重点/.test(s.row.pstatus||'')" size="small" type="danger" effect="plain">{{s.row.pstatus}}</el-tag><span v-else style="font-size:12px">{{s.row.pstatus||'-'}}</span></template></el-table-column>
-            <el-table-column v-if="alertDim==='camp'" prop="pstatus" label="产品状态" :width="cw('hasKey',110)" sortable show-overflow-tooltip><template #default="s"><el-tag v-if="/重点/.test(s.row.pstatus||'')" size="small" type="danger" effect="plain">{{s.row.pstatus}}</el-tag><span v-else style="font-size:12px">{{s.row.pstatus||'-'}}</span></template></el-table-column>
+            <el-table-column v-if="alertDim!=='camp'" prop="pstatus" label="产品状态" :width="cw('key',92)" sortable show-overflow-tooltip><template #default="s"><el-tag v-if="isKeyStatus(s.row.pstatus)" size="small" type="danger" effect="plain">{{s.row.pstatus}}</el-tag><span v-else style="font-size:12px">{{s.row.pstatus||'-'}}</span></template></el-table-column>
+            <el-table-column v-if="alertDim==='camp'" prop="pstatus" label="产品状态" :width="cw('hasKey',110)" sortable show-overflow-tooltip><template #default="s"><el-tag v-if="isKeyStatus(s.row.pstatus)" size="small" type="danger" effect="plain">{{s.row.pstatus}}</el-tag><span v-else style="font-size:12px">{{s.row.pstatus||'-'}}</span></template></el-table-column>
             <el-table-column v-if="colOn('imp')" label="曝光" :width="cw('imp',72)" align="right" sortable prop="imp"><template #default="s"><span class="num">{{fmtN(s.row.imp)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('clicks')" label="点击" :width="cw('clicks',64)" align="right" sortable prop="clicks"><template #default="s"><span class="num">{{fmtN(s.row.clicks)}}</span></template></el-table-column>
             <el-table-column v-if="colOn('ctr')" label="CTR" :width="cw('ctr',66)" align="right" sortable prop="ctr"><template #default="s">{{pct(s.row.ctr)}}</template></el-table-column>
@@ -966,6 +966,15 @@
           <el-select v-model="invQ.cat3" placeholder="三级分类" clearable filterable style="width:115px">
             <el-option v-for="c in invCatOpts3" :key="c" :label="c" :value="c"></el-option>
           </el-select>
+          <el-select v-model="invQ.ptype" placeholder="产品类型" clearable filterable style="width:105px" @change="invPg.page=1">
+            <el-option v-for="c in invPtypeOpts" :key="c" :label="c" :value="c"></el-option>
+          </el-select>
+          <el-select v-model="invQ.owner" placeholder="负责人" clearable filterable style="width:105px" @change="invQ.store='';invPg.page=1">
+            <el-option v-for="o in invOwnerOpts" :key="o" :label="o" :value="o"></el-option>
+          </el-select>
+          <el-select v-model="invQ.store" placeholder="店铺" clearable filterable style="width:115px" @change="invPg.page=1">
+            <el-option v-for="s in invStoreOpts" :key="s" :label="s" :value="s"></el-option>
+          </el-select>
           <el-select v-model="invQ2.safeLevels" multiple collapse-tags clearable filterable placeholder="本期安全等级" style="width:185px;margin-left:8px" @change="onInvSafeLevelsChange">
             <el-option v-for="lv in invSafeLevelOpts" :key="lv" :label="lv==='空'?'（空）':lv" :value="lv"></el-option>
           </el-select>
@@ -1000,7 +1009,7 @@
             <el-option label="否" value="否"></el-option>
           </el-select>
           <el-input v-model="invQ.q" placeholder="搜SPU/SKU/产品名称" clearable style="width:160px"></el-input>
-          <el-button size="small" @click="invQ.country='';invQ.cat1='';invQ.cat2='';invQ.cat3='';invQ.q='';invQ2.safe='';invQ2.safeLevels=[];invQ2.safeInvert=false;invQ2.safeChg='';invQ2.price='';invQ2.stock='';invQ2.daily='';invQ2.plFlag='';invQ2.osFlag=''">重置</el-button>
+          <el-button size="small" @click="invQ.country='';invQ.cat1='';invQ.cat2='';invQ.cat3='';invQ.ptype='';invQ.owner='';invQ.store='';invQ.q='';invQ2.safe='';invQ2.safeLevels=[];invQ2.safeInvert=false;invQ2.safeChg='';invQ2.price='';invQ2.stock='';invQ2.daily='';invQ2.plFlag='';invQ2.osFlag=''">重置</el-button>
           <el-button type="primary" plain size="small" @click="exportInvQuery">导出Excel</el-button>
           <el-popover placement="bottom-end" width="200" trigger="click">
             <template #reference><el-button size="small">自定义列</el-button></template>
@@ -1015,6 +1024,7 @@
             <el-table-column prop="cat2" label="二级分类" width="92" sortable show-overflow-tooltip></el-table-column>
             <el-table-column prop="cat3" label="三级分类" width="100" sortable show-overflow-tooltip></el-table-column>
             <el-table-column v-if="invQ.dim==='sku'" prop="spu" label="SPU" width="90" sortable></el-table-column>
+            <el-table-column prop="ptype" label="产品类型" width="92" sortable show-overflow-tooltip><template #default="s"><span :style="s.row.ptype?'':'color:#c0c4cc'">{{s.row.ptype||'未设置'}}</span></template></el-table-column>
             <el-table-column label="安全等级">
               <el-table-column prop="safe" label="本期安全等级" width="112" sortable show-overflow-tooltip><template #default="s"><el-tag v-if="s.row.safeBad" type="danger" size="small" effect="plain">{{s.row.safeText||s.row.safe||'空'}}</el-tag><span v-else>{{s.row.safeText||s.row.safe||'空'}}</span></template></el-table-column>
               <el-table-column prop="prevSafe" label="上期安全等级" width="112" show-overflow-tooltip><template #default="s">{{s.row.prevSafeText||s.row.prevSafe||'空'}}</template></el-table-column>
@@ -1614,7 +1624,7 @@ const app = createApp({
     const invOsMap = computed(()=>{ const m={}; for(const x of invOsRows.value){ const k=String(x.sku||'').trim(); if(k && !m[k]) m[k]={tail:x.tailusd,name:x.name}; } return m; });
     function invSpuOf(sku){ const s=String(sku||'').trim(); if(spuCatMap.value[s]) return s; return String(spuOf(s)||''); }
     // ===== 库存查询 =====
-    const invQ = reactive({dim:'sku', country:'', cat1:'', cat2:'', cat3:'', q:''});
+    const invQ = reactive({dim:'sku', country:'', cat1:'', cat2:'', cat3:'', ptype:'', owner:'', store:'', q:''});
     const invQ2 = reactive({safe:'', safeLevels:[], safeInvert:false, safeChg:'', price:'', stock:'', daily:'', plFlag:'', osFlag:''});
     const invPg = reactive({page:1, size:30});
     // 本期安全等级实际值选项（来自本期库存数据，含「空」），支持多选+反选
@@ -1666,6 +1676,26 @@ const app = createApp({
     const invCatOpts1=computed(()=>[...new Set(spuMasterRows.value.map(x=>String(x.cat1||'').trim()).filter(Boolean))]);
     const invCatOpts2=computed(()=>[...new Set(spuMasterRows.value.filter(x=>!invQ.cat1||x.cat1===invQ.cat1).map(x=>String(x.cat2||'').trim()).filter(Boolean))]);
     const invCatOpts3=computed(()=>[...new Set(spuMasterRows.value.filter(x=>(!invQ.cat1||x.cat1===invQ.cat1)&&(!invQ.cat2||x.cat2===invQ.cat2)).map(x=>String(x.cat3||'').trim()).filter(Boolean))]);
+    // 产品类型选项（来自 SPU维护 的产品类型，含「未设置」）
+    const invPtypeOpts=computed(()=>{ const set=new Set(); for(const x of spuMasterRows.value){ const v=String(x.ptype||'').trim(); if(v) set.add(v); } set.add('未设置'); return [...set]; });
+    // 负责人/店铺选项（来自店铺维护的 店铺→负责人 映射）
+    const invOwnerOpts=computed(()=>{ const s=new Set(); for(const k in storeOwner.value){ const o=String(storeOwner.value[k]||'').trim(); if(o) s.add(o); } return [...s]; });
+    const invStoreOpts=computed(()=>{ const out=[]; for(const k in storeOwner.value){ if(invQ.owner && storeOwner.value[k]!==invQ.owner) continue; out.push(k); } return out; });
+    // 负责人/店铺已上架SKU集合：与平台SKU映射联动；不选负责人/店铺时为 null（按库存明细全量）
+    const invListedSkuSet=computed(()=>{
+      const own=invQ.owner, st=invQ.store;
+      if(!own && !st) return null;
+      const ownerStores=own?new Set(Object.keys(storeOwner.value).filter(s=>storeOwner.value[s]===own)):null;
+      const set=new Set();
+      for(const m of skuMapRows.value){
+        const mst=String(m.store||'').trim();
+        if(st && mst!==st) continue;
+        if(own && !ownerStores.has(mst)) continue;
+        const sku=String(m.sku||'').trim();
+        if(sku) set.add(sku);
+      }
+      return set;
+    });
     const invQueryRows = computed(()=>{
       const agg=invAggCur.value; if(!agg) return [];
       const prev=invAggPrev.value;
@@ -1675,6 +1705,10 @@ const app = createApp({
         if(invQ.country && !a.ct[invQ.country]) continue;
         const spu=invSpuOf(a.sku), c=spuCatMap.value[spu]||{cat1:'',cat2:'',cat3:'',ptype:''};
         if(!passCat(c)) continue;
+        // 产品类型：按 SPU维护 的产品类型筛选；选「未设置」时筛出类型为空的记录
+        if(invQ.ptype){ const pt=String(c.ptype||'').trim()||'未设置'; if(pt!==invQ.ptype) continue; }
+        // 负责人/店铺：只保留其店铺已上架的SKU（平台SKU映射联动）
+        const listed=invListedSkuSet.value; if(listed && !listed.has(a.sku)) continue;
         if(invQ.q && a.sku.indexOf(invQ.q)<0 && a.name.indexOf(invQ.q)<0 && String(spu).indexOf(invQ.q)<0) continue;
         const r=mkInvRow(a.sku,a.name,String(spu),c,a,prev?prev.get(a.sku):null,invQ.country);
         if(!invChgPass(r)) continue;
@@ -1944,9 +1978,10 @@ const app = createApp({
       return '';
     }
     function prodNames(store, skuText){ const out=[]; for(const sku of String(skuText||'').split(',')){ const n=prodName(store,sku); if(n && !out.includes(n)) out.push(n); } return out.join('、'); }
-    // SPU维护状态表：公司SPU → 产品状态
-    // SPU状态表：同一SPU若重复维护，只要有任一行为“重点品”就按重点品处理
-    const spuMasterStatus = computed(()=>{ const m=new Map(); for(const x of spuMasterRows.value){ const k=String(x.spu||'').trim(); if(!k) continue; const st=String(x.pstatus||'').trim(); if(!m.has(k) || /重点/.test(st)) m.set(k,st); } return m; });
+    // SPU维护状态表：公司SPU → 产品状态；「非重点」不能因包含“重点”二字而误判为重点品
+    function isKeyStatus(st){ const v=String(st||'').trim(); return v.includes('重点')&&!v.includes('非重点'); }
+    // SPU状态表：同一SPU若重复维护，只要有任一行为重点品（且不是“非重点”）就按重点品处理
+    const spuMasterStatus = computed(()=>{ const m=new Map(); for(const x of spuMasterRows.value){ const k=String(x.spu||'').trim(); if(!k) continue; const st=String(x.pstatus||'').trim(); if(!m.has(k) || isKeyStatus(st)) m.set(k,st); } return m; });
     const skuMapObj = computed(()=>{ const o={}; for(const m of skuMapRows.value){ if(m && m.platformSku){ const st=String(m.store||'').trim(); o[(st?st+'|':'')+String(m.platformSku)]=m; } } return o; });
     // 取映射：优先 店铺|平台SKU，其次 平台SKU（全店铺通用）
     function mapLookup(store, platformSku){ if(!platformSku) return null; const m=skuMapObj.value; return m[String(store)+'|'+String(platformSku)] || m[String(platformSku)] || null; }
@@ -2010,8 +2045,8 @@ const app = createApp({
     function pct(x){ return x? (x*100).toFixed(1)+'%' : (x===0?'0.0%':'-'); }
     function warnCls(w){ return w==='正常'?'w-green':(w==='重点品未投放'||w==='高花费无转化'||w==='ACOS飙升')?'w-red':(w?'w-yellow':'w-gray'); }
     function rowCls({row}){ if(!row.warn||row.warn==='正常') return ''; return (row.warn==='ACOS偏高'||row.warn==='CPA偏高'||row.warn==='转化率偏低') ? 'row-warn':'row-alert'; }
-    // 重点品唯一来源：SPU维护 的产品状态含「重点」，其下所有SKU/ASIN/广告活动都继承★
-    function isKeySpu(spu){ const st=spuMasterStatus.value.get(String(spu).trim()); return /重点/.test(st||''); }
+    // 重点品唯一来源：SPU维护 的产品状态含「重点」且不含「非重点」，其下所有SKU/ASIN/广告活动都继承★
+    function isKeySpu(spu){ const st=spuMasterStatus.value.get(String(spu).trim()); return isKeyStatus(st); }
 
     // ===== 预警引擎（与Excel逻辑一致） =====
     // 注意：CVR目标等比例参数一律按小数填写（0.01=1%、0.3=30%），与页面显示的小数口径一致。
@@ -2085,7 +2120,7 @@ const app = createApp({
         o.prodText=prodNames(o.store,o.skuText);
         const stMap=spuMasterStatus.value;
         if(dim==='spu'){ o.pstatus=stMap.get(String(o.dimName).trim())||''; }
-        else { o.pstatus=[...new Set([...o.spus].map(x=>stMap.get(String(x).trim())).filter(Boolean))].join('、'); }
+        else { o.pstatus=[...new Set([...o.spus].map(x=>String(stMap.get(String(x).trim())||'').trim()||'未设置'))].join('、'); }
         o.warn=calcWarn(o,p,dim==='camp'?o.hasKey:o.key);
         out.push(o);
       }
@@ -2097,7 +2132,7 @@ const app = createApp({
       for(const m of spuMasterRows.value){
         const spu=String(m.spu||'').trim(); if(!spu || adSpus.has(spu)) continue;
         const o=newAgg('（未投放）',spu,'（未分配）'); o.spus.add(spu);
-        if(/重点/.test(m.pstatus||'')) o.key=true;
+        if(isKeyStatus(m.pstatus)) o.key=true;
         ms.spu[o.id]=o;
       }
       const adSkus=new Set(); for(const k in ms.sku){ adSkus.add(k.slice(k.indexOf('|')+1)); }
@@ -2106,7 +2141,7 @@ const app = createApp({
         if(ms.sku['（未投放）|'+sku]) continue;
         const spu=String(p.spu||'').trim()||String(spuOf(sku)||'');
         const o=newAgg('（未投放）',sku,'（未分配）'); o.skus.add(sku); if(spu) o.spus.add(spu);
-        if(/重点/.test(spuMasterStatus.value.get(spu)||'')) o.key=true;
+        if(isKeyStatus(spuMasterStatus.value.get(spu))) o.key=true;
         ms.sku[o.id]=o;
       }
     }
@@ -2209,7 +2244,7 @@ const app = createApp({
     watch(bigTab, ()=>LS.set('erp2_bigtab',bigTab.value));
     const adSpuSet = computed(()=>{ const s=new Set(); for(const x of AGG.spu){ if(x.store!=='（未投放）') s.add(String(x.dimName)); } return s; });
     const adSkuSet = computed(()=>{ const s=new Set(); for(const x of AGG.sku){ if(x.store!=='（未投放）') s.add(String(x.dimName)); } return s; });
-    const keySpuTotal = computed(()=>{ const s=new Set(); for(const x of spuMasterRows.value){ if(/重点/.test(x.pstatus||'')) s.add(String(x.spu).trim()); } return s.size; });
+    const keySpuTotal = computed(()=>{ const s=new Set(); for(const x of spuMasterRows.value){ if(isKeyStatus(x.pstatus)) s.add(String(x.spu).trim()); } return s.size; });
     function bigMetrics(o){ o.acos=o.sales>0?o.cost/o.sales:0; o.roas=o.cost>0?o.sales/o.cost:0; return o; }
     const bigTeam = computed(()=>{
       const mSpus=new Set(),mSkus=new Set();
@@ -2269,7 +2304,14 @@ const app = createApp({
       if(fSku.value) d=d.filter(x=>x.skus && (x.skus.has(String(fSku.value))));
       if(fAsin.value) d=d.filter(x=>x.asins && (x.asins.has(String(fAsin.value))));
       if(fWarn.value) d=d.filter(x=>x.warn===fWarn.value);
-      if(fPstatus.value) d=d.filter(x=>(x.pstatus||'').includes(fPstatus.value));
+      // 产品状态按 SPU 逐项精确匹配；非 SPU 维度可能同时包含多个状态及「未设置」
+      if(fPstatus.value) d=d.filter(x=>{
+        const stMap=spuMasterStatus.value, set=new Set();
+        const spus=x.spus&&typeof x.spus.has==='function' ? [...x.spus] : String(x.spuText||'').split(',').map(v=>v.trim()).filter(Boolean);
+        if(spus.length){ for(const spu of spus) set.add(String(stMap.get(String(spu).trim())||'').trim()||'未设置'); }
+        else set.add(String(x.pstatus||'').trim()||'未设置');
+        return set.has(fPstatus.value);
+      });
       if(fKeyOnly.value) d=d.filter(x=>x.key||x.hasKey);
       if(fOnlyAlert.value) d=d.filter(x=>x.warn!=='正常');
       if(qText.value){ const q=qText.value.trim(); d=d.filter(x=>String(x.dimName).toLowerCase().includes(q.toLowerCase())); }
@@ -2393,7 +2435,7 @@ const app = createApp({
     const baseRows=computed(()=>{ let d=alertRows.value; if(fStore.value) d=d.filter(x=>x.store===fStore.value); if(fOwner.value) d=d.filter(x=>x.owner===fOwner.value); return d; });
     function _uniq(rows,key){ const out=new Set(); for(const x of rows){ const st=x[key]; if(!st) continue; for(const v of st) out.add(v); } return [...out]; }
     const _has=(key,v)=>(x=>x[key]&&(x[key].has(String(v))||x[key].has(Number(v))));
-    const pstatusOpts=computed(()=>{ const set=new Set(); for(const x of spuMasterRows.value){ const v=String(x.pstatus||'').trim(); if(v) set.add(v); } return [...set]; });
+    const pstatusOpts=computed(()=>{ const set=new Set(); for(const x of spuMasterRows.value){ const v=String(x.pstatus||'').trim(); if(v) set.add(v); } set.add('未设置'); return [...set]; });
     const fSpuOpts=computed(()=> _uniq(baseRows.value,'spus').sort(_numCmp));
     const fSkuOpts=computed(()=>{ let d=baseRows.value; if(fSpu.value) d=d.filter(_has('spus',fSpu.value)); return _uniq(d,'skus').sort(_numCmp); });
     const fAsinOpts=computed(()=>{ let d=baseRows.value; if(fSpu.value) d=d.filter(_has('spus',fSpu.value)); if(fSku.value) d=d.filter(_has('skus',fSku.value)); return _uniq(d,'asins').sort(); });
@@ -2637,17 +2679,34 @@ const app = createApp({
           d=addDays(d,bucket);
         }
         const nameOfM=k=>(CHART_METRICS.find(x=>x.k===k)||{label:k}).label;
-        const pctSet={ctr:1,cvr:1,acos:1}; const tt=dashTrendType.value; const series=[];
+        const pctSet={ctr:1,cvr:1,acos:1}; const moneySet={cost:1,sales:1,cpc:1}; const tt=dashTrendType.value;
+        const metricColor={imp:'#0891b2',clicks:'#7c3aed',orders:'#ea580c',cost:'#2563eb',sales:'#16a34a',ctr:'#be123c',cvr:'#4f46e5',cpc:'#0f766e',acos:'#dc2626'};
+        const colorOf=m=>metricColor[m]||'#2563eb';
+        // 每个指标独占一个纵轴，左右交替排布（最多各4个），避免不同量级的指标挤在一起看不出差异
+        const yAxis=[], axisIdx={}; let ln=0, rn=0;
         for(const m of selM){
-          const t = tt==='bar'?'bar':(tt==='line'?'line':(pctSet[m]?'line':'bar'));
-          series.push({name:'本期'+nameOfM(m),type:t,data:curM[m],itemStyle:{color:pctSet[m]?'#dc2626':'#2563eb'},yAxisIndex:pctSet[m]?1:0});
-          series.push({name:'对比'+nameOfM(m),type:t,data:prevM[m],itemStyle:{color:pctSet[m]?'#f59e0b':'#93c5fd'},yAxisIndex:pctSet[m]?1:0});
+          const pct=!!pctSet[m], money=!!moneySet[m];
+          const leftSide=(ln<=rn);
+          const off=leftSide?ln++:rn++;
+          axisIdx[m]=yAxis.length;
+          yAxis.push({ type:'value', scale:true, position:leftSide?'left':'right', offset:off*58,
+            name:nameOfM(m), nameTextStyle:{fontSize:10,color:colorOf(m)},
+            axisLabel:{fontSize:10,color:colorOf(m),formatter:v=>pct?(v+'%'):(money?('$'+v):v)},
+            splitLine:{show:leftSide&&off===0}, axisLine:{show:true,lineStyle:{color:'#d0d5dd'}} });
+        }
+        const series=[]; let barUsed=false;
+        for(const m of selM){
+          // 混合模式只让首个数值指标使用柱形，避免不同纵轴的柱形重叠；其余指标用彩色折线
+          let t=tt;
+          if(tt==='mix'){ if(!pctSet[m]&&!barUsed){ t='bar'; barUsed=true; } else t='line'; }
+          const color=colorOf(m);
+          series.push({name:'本期'+nameOfM(m),type:t,data:curM[m],itemStyle:{color},lineStyle:{color,width:2},yAxisIndex:axisIdx[m]});
+          series.push({name:'对比'+nameOfM(m),type:t,data:prevM[m],itemStyle:{color,opacity:.42},lineStyle:{color,width:1.5,type:'dashed',opacity:.55},yAxisIndex:axisIdx[m]});
         }
         const chTrend=mk('ch-trend');
-        if(chTrend) chTrend.setOption({ tooltip:{trigger:'axis'}, legend:{top:0,type:'scroll'}, grid:{left:56,right:56,top:34,bottom:26},
+        if(chTrend) chTrend.setOption({ tooltip:{trigger:'axis'}, legend:{top:0,type:'scroll'}, grid:{left:50+(ln>1?(ln-1)*58:0),right:50+(rn>1?(rn-1)*58:0),top:34,bottom:26},
           xAxis:{type:'category',data:labels,boundaryGap:tt!=='line'},
-          yAxis:[{type:'value',scale:true},{type:'value',scale:true,axisLabel:{formatter:'{value}%'}}],
-          series}, true);
+          yAxis, series}, true);
         const ow={}; for(const x of AGG.spu){ if(!dashOk(x)) continue; const o=x.owner; ow[o]=ow[o]||{cost:0,al:0}; ow[o].cost+=x.cost; if(x.warn!=='正常')ow[o].al++; }
         const chOwner=mk('ch-owner');
         if(chOwner) chOwner.setOption({ tooltip:{trigger:'axis'}, legend:{data:['本区间花费$','异常SPU数']},
@@ -3165,14 +3224,14 @@ const app = createApp({
       storeRows,skuMapRows,storeSite,storeImportText,skuMapImportText,storeImportMode,skuMapImportMode,maintImporting,maintPg,pagedSpuMasterRows,pagedProdRows,pagedSkuMapRows,pagedStoreRows,
       prodRows,prodImportText,prodImportMode,prodName,prodNames,saveProdRows,importProdRows,importProdText,delProdRow,clearProdRows,exportProdTemplate,exportProdRows,
       spuMasterRows,spuMasterImportText,spuMasterImportMode,saveSpuMasterRows,importSpuMasterRows,importSpuMasterText,delSpuMasterRow,clearSpuMasterRows,exportSpuMasterTemplate,exportSpuMasterRows,
-      alertSummary,spuMasterStatus,CHART_METRICS,dimChartSel,saveDimChartSel,
+      alertSummary,spuMasterStatus,isKeyStatus,CHART_METRICS,dimChartSel,saveDimChartSel,
       saveStoreRows,importStoreRows,importStoreText,delStoreRow,clearStoreRows,exportStoreTemplate,exportStoreRows,
       saveSkuMapRows,importSkuMapRows,importSkuMapText,delSkuMapRow,clearSkuMapRows,exportSkuMapTemplate,exportSkuMapRows,onMaintFile,
       invWhRows,invWhText,invWhMode,saveInvWhRows,importInvWhRows,importInvWhText,delInvWhRow,clearInvWhRows,exportInvWhTemplate,exportInvWhRows,pagedInvWhRows,
       invOsRows,invOsText,invOsMode,saveInvOsRows,importInvOsRows,importInvOsText,delInvOsRow,clearInvOsRows,exportInvOsTemplate,exportInvOsRows,pagedInvOsRows,
       invPlRows,invPlText,invPlMode,saveInvPlRows,importInvPlRows,importInvPlText,delInvPlRow,clearInvPlRows,exportInvPlTemplate,exportInvPlRows,pagedInvPlRows,
       whCountry,invCountries,invPeriods,invCur,invPrevD,invImporting,onInvFile,delInvPeriod,ensureInvLoaded,
-      invQ,invQ2,invPg,INV_COLS,invColOn,invToggleCol,invSafeLevelOpts,onInvSafeLevelsChange,onInvSafeInvertChange,invCatOpts1,invCatOpts2,invCatOpts3,invCatOpts2d,invQueryRows,invQueryPaged,invQueryTotals,invQuerySummary,exportInvQuery,invAlertRowsQ,invAlertSummaryQ,setInvQ2,invCountryRowsDisp,invCatRowsDisp,invTeamRowsDisp,invSumClass,
+      invQ,invQ2,invPg,INV_COLS,invColOn,invToggleCol,invSafeLevelOpts,onInvSafeLevelsChange,onInvSafeInvertChange,invCatOpts1,invCatOpts2,invCatOpts3,invPtypeOpts,invOwnerOpts,invStoreOpts,invCatOpts2d,invQueryRows,invQueryPaged,invQueryTotals,invQuerySummary,exportInvQuery,invAlertRowsQ,invAlertSummaryQ,setInvQ2,invCountryRowsDisp,invCatRowsDisp,invTeamRowsDisp,invSumClass,
       invAlertType,invAlertCountry,invAlertQ,INV_ALERT_TYPES,invAlertRows,invAlertFiltered,invAlertSummary,exportInvAlerts,
       invDashCountry,invDashPtype,invDashCat1,invDashCat2,invTeamDim,invCountryAgg,invCatAgg,invTeamAgg,dashTrendSel,dashTrendType,saveDashTrendSel,dimChartType,saveDimChartType };
   }
